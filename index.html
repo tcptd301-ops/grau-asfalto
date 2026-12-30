@@ -164,22 +164,12 @@ PERNA.forEach(([c,q,pe],n)=>{const s=n?-1:1,ch=n?j.chuteD:j.chuteE,p=V3(s*fit.pe
 const b=P.reb||0,u=((P.ref||0)+n*.5)%1,apoio=u<.5,t=apoio?u*2:(u-.5)*2;
 p.lerp(V3(s*.34,.13+(apoio?0:Math.sin(t*Math.PI)*.1),fit.quadril[2]+.1+(apoio?t-.5:.5-t)*.36),b);
 ik(c,q,pe,M2(p),V3(s*(.3+ch*.5+(j.joelho||0)),.25,1),V3(0,0,1));poe(pe,QX((.12-ch*.35)*(1-b)))})}
-// ---------- molejo: o corpo samba em cima da moto
-const NOMES=['Desligado','Gingado leve','Sambando','Samba forte','Brabo demais'],NOMES_G=['Desligado','Balanço','Gingado no grau','Samba com pé solto','Show no grau'];
-const chaves=['f','x','y','sobe','roll','yaw','nod','chute','tchau'];
-const tab=a=>Object.fromEntries(chaves.map((k,i)=>[k,a[i]||0]));
-//        ritmo  lado  quica sobe  giro  torce cabeça pé  tchau
-const MOL_CHAO=[[1.4],[1.4,.065,.015,0,.13,.09,.05],[1.7,.11,.035,.03,.23,.2,.11],[2,.15,.06,.07,.32,.3,.16],[2.3,.19,.08,.11,.42,.4,.22,0,1]].map(tab);
-const MOL_GRAU=[[1.3],[1.3,.08,.015,0,.15,.11,.06],[1.6,.125,.035,.035,.25,.22,.1],[1.8,.16,.055,.09,.34,.32,.15,.8],[2.1,.2,.08,.13,.44,.42,.2,1,1]].map(tab);
-const molAt=tab([1.4]);let molFase=0;
-function molejo(nivel,noGrau,dt){const alvo=(noGrau?MOL_GRAU:MOL_CHAO)[nivel];for(const k of chaves)molAt[k]+=(alvo[k]-molAt[k])*Math.min(1,dt*4);
-molFase+=dt*molAt.f*Math.PI*2;const a=Math.sin(molFase),b=Math.cos(molFase),meio=Math.sin(molFase*.5),su=v=>v*v*(3-2*v);
-return{x:a*molAt.x,y:molAt.sobe+Math.abs(b)*molAt.y,z:Math.sin(molFase*2)*molAt.y*.5,roll:-Math.sin(molFase-.6)*molAt.roll,yaw:b*molAt.yaw,nod:Math.sin(molFase*2)*molAt.nod,
-chuteE:su(Math.max(0,meio))*molAt.chute,chuteD:su(Math.max(0,-meio))*molAt.chute,tchau:molAt.tchau<.02?0:molAt.tchau}}
-// molejo só quando o jogador mexe na moto: virando (a partir de 50 km/h) ou no grau. Cotovelos soltos.
+// Nível 1 mantém a resposta original do piloto às manobras.
+const NOMES=['Desligado','Normal','Moderado','Forte','Muito forte'];
+const intensidadeMolejo=[0,1,1.25,1.5,1.75];
 let gestoT=0,gestoE=0,vAnt=0,aceF=0,marV=1,embT=0;
 const mola={f:[0,0],hx:[0,0],hz:[0,0],o:[0,0],o2:[0,0],a:[0,0],l:[0,0],y:[0,0],c:[0,0],b:[0,0],d:[0,0]};let molaT=0,molaLado=0,molaEnv=0;
-function corpoSolto(j,dt){if(!dt)dt=.016;const grau=P.g>.12,lado=montado&&P.v*3.6>=12?(K.L?1:0)-(K.R?1:0):0,h=Math.min(dt,.033);
+function corpoSolto(nivel,dt){const intensidade=intensidadeMolejo[nivel]??0;if(!dt)dt=.016;const grau=P.g>.12,lado=montado&&P.v*3.6>=12?(K.L?1:0)-(K.R?1:0):0,h=Math.min(dt,.033);
 molaEnv+=((lado||grau?1:0)-molaEnv)*Math.min(1,dt*(lado||grau?5:2));const w=molaEnv<.01?0:molaEnv;molaT+=dt;
 const puxa=(m,alvo,k,c)=>{m[1]+=((alvo-m[0])*k-m[1]*c)*h;m[0]+=m[1]*h;return m[0]};
 if(lado!==molaLado){const t=lado-molaLado;mola.b[1]+=t*1.8;mola.d[1]-=t*1.8;mola.c[1]+=Math.abs(t)*.18;molaLado=lado} // tranco ao mexer o guidão
@@ -192,7 +182,9 @@ gestoT=Math.max(0,gestoT-dt);gestoE+=((gestoT>0?1:0)-gestoE)*Math.min(1,dt*7);co
 const cabZ=puxa(mola.hz,lado*.34+P.inc*.35,38,4.2),cabX=puxa(mola.hx,aceF*-.022+Math.abs(lado)*.12,42,3.8);
 const fre=puxa(mola.f,montado&&K.B&&P.v>2&&P.g<.1?1:0,70,8);
 const y=puxa(mola.y,0,70,9),costas=puxa(mola.c,0,32,7),braco=puxa(mola.b,0,24,6),braco2=puxa(mola.d,0,20,6),k=grau?1:.6;
-return{cabX:Math.max(-.4,Math.min(.4,cabX)),cabZ,emb:Math.sin(embT/.35*Math.PI),vira:g*.75,bal:0,ginga:0,x:-onda*.18,roll:onda2*.45,yaw:0,chuteE:0,chuteD:0,z:fre*.13,y:y+Math.abs(inercia)*.05,nod:-inercia*.5,tchau:g,costas:costas+inercia+fre*.42,braco,braco2,joelho:0}}
+const pose={cabX:Math.max(-.4,Math.min(.4,cabX)),cabZ,emb:Math.sin(embT/.35*Math.PI),vira:g*.75,bal:0,ginga:0,x:-onda*.18,roll:onda2*.45,yaw:0,chuteE:0,chuteD:0,z:fre*.13,y:y+Math.abs(inercia)*.05,nod:-inercia*.5,tchau:g,costas:costas+inercia+fre*.42,braco,braco2,joelho:0};
+for(const campo of ['cabX','cabZ','x','roll','z','y','nod','costas','braco','braco2'])pose[campo]*=intensidade;
+return pose}
 // moto
 let rodas=[],manopla,ponteiro;
 const usaBMW=i=>M[i][0]==='BMW S 1000 RR';
@@ -327,8 +319,8 @@ function aceita(i){const m=MS[i];mis={i,n:0,t:m[2]==='ir'&&m[3]>1?(m[3]===3?100:
 function fim(ok){const m=MS[mis.i];if(ok){S.din+=m[4];S.ext.unshift(`PIX de ${m[0]} +R$ ${m[4]}`);if(!S.tem.includes(m[5]))S.tem.push(m[5]);if(!S.feitas.includes(mis.i))S.feitas.push(mis.i);save();fala(`✅ +R$ ${m[4]} e liberou ${M[m[5]][0]}!`);bip(880)}else fala('⏱️ Acabou o tempo!');mis=null;alvo.visible=false}
 function celular(app){const c=$('cel');c.hidden=false;c.innerHTML=`<div class="linha"><button data-a="zap">💬 WhatsApp</button><button data-a="banco">🏦 Banco</button><button data-a="mol">💃 Molejo</button><button data-a="x">✕</button></div>`+(app==='mol'?appMolejo():app==='banco'?`<h2>Saldo: R$ ${S.din}</h2>`+S.ext.slice(0,12).map(t=>`<div class="msg">${t}</div>`).join(''):MS.map((m,i)=>`<div class="msg"><b>${m[0]}</b> ${S.feitas.includes(i)?'✔✔':''}<br>${m[1]}<br><small>R$ ${m[4]} + ${M[m[5]][0]}</small><br><button data-i="${i}">Bora!</button></div>`).join(''));
 c.querySelectorAll('button').forEach(b=>b.onclick=()=>b.dataset.m?poeMolejo(b.dataset.m):b.dataset.i!=null?aceita(+b.dataset.i):b.dataset.a==='x'?c.hidden=true:celular(b.dataset.a))}
-const appMolejo=()=>[['c','💃 Molejo pilotando',NOMES,S.mc],['g','🏍 Molejo no grau',NOMES_G,S.mg]].map(([k,t,n,at])=>`<h3>${t}</h3>`+n.map((nm,i)=>`<button class="op${i===at?' on':''}" data-m="${k}${i}">${i?i+' · ':''}${nm}</button>`).join('')).join('');
-function poeMolejo(v){const g=v[0]==='g',n=+v[1];S[g?'mg':'mc']=n;save();$('cel').hidden=true;fala(n?`${g?'Molejo no grau':'Molejo'} ${n}: ${(g?NOMES_G:NOMES)[n]}`:`${g?'Molejo no grau':'Molejo'} desligado`)}
+const appMolejo=()=>[['c','💃 Molejo pilotando',NOMES,S.mc],['g','🏍 Molejo no grau',NOMES,S.mg]].map(([k,t,n,at])=>`<h3>${t}</h3>`+n.map((nm,i)=>`<button class="op${i===at?' on':''}" data-m="${k}${i}">${i?i+' · ':''}${nm}</button>`).join('')).join('');
+function poeMolejo(v){const g=v[0]==='g',n=+v[1];S[g?'mg':'mc']=n;save();$('cel').hidden=true;fala(n?`${g?'Molejo no grau':'Molejo'} ${n}: ${NOMES[n]}`:`${g?'Molejo no grau':'Molejo'} desligado`)}
 // menu
 const TESTE=true; // todas as motos liberadas; troque para false pra voltar ao normal
 function garagem(){const b=M[vis],tem=TESTE||S.tem.includes(vis);$('din').textContent='R$ '+S.din;$('nome').textContent=b[0];$('info').textContent=`${b[2]} cilindro(s) · ${b[4]} km/h · ${vis+1}/${M.length}`;$('v').style.width=b[4]/3.05+'%';$('a').style.width=b[5]*5.8+'%';$('go').textContent=tem?'JOGAR':'R$ '+b[6];troca(vis)}
@@ -384,7 +376,7 @@ function loop(t){const dt=Math.min(.05,(t-ant)/1000||0);ant=t;
 if(jogando)passo(dt);ronco(jogando&&montado);
 const eu=montado?P:H;mundo(camP===3?livre.x:eu.x,camP===3?livre.z:eu.z,vivos.size<10?49:1);
 bike.position.set(P.x,0,P.z);bike.rotation.set(0,P.h,0);
-const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(molejo(sentado0?(P.g>.12?S.mg:S.mc):0,P.g>.12,dt),dt);
+const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(sentado0?(P.g>.12?S.mg:S.mc):0,dt);
 U.tomba.rotation.z=tombo>0?-ladoT*1.3*Math.min(1,(1.6-tombo)*3,tombo*3):(sentado0?P.inc*.7-(P.g>.2?lat*.3:0):P.inc);U.tomba.rotation.y=sentado0&&mj.ginga||0;U.pivo.rotation.x=-P.g;U.corpo.position.y=(sentado0?sus.y:0);U.corpo.rotation.x=sentado0?sus.p:0;
 rodas.forEach(w=>w.rotation.x+=(P.v-(P.re||0))*dt/w.userData.r);P.reb=(P.reb||0)+((P.re>0?1:0)-(P.reb||0))*Math.min(1,dt*7);P.ref=(P.ref||0)+(P.re||0)*dt/.72;
 const sentado=jogando&&montado,fp=camP===2&&jogando;pele.todo.visible=!fp;pele.fp.visible=fp;heroi.visible=jogando;manopla.rotation.x=fit===AJUSTE_BMW?0:-acel*.95;ponteiro.rotation.z=-2.3+Math.min(1,P.rpm/M[S.m][3])*4.1;if(U.tft)U.tft();
