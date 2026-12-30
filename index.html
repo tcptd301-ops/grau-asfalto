@@ -180,14 +180,18 @@ const inercia=puxa(mola.a,Math.max(-.14,Math.min(.14,-aceF*.011)),40,6),deita=pu
 if(P.mar!==marV){if(P.mar>marV)embT=.35;marV=P.mar}embT=Math.max(0,embT-dt);
 gestoT=Math.max(0,gestoT-dt);gestoE+=((gestoT>0?1:0)-gestoE)*Math.min(1,dt*7);const g=gestoE<.02?0:gestoE;
 const cabZ=puxa(mola.hz,lado*.34+P.inc*.35,38,4.2),cabX=puxa(mola.hx,aceF*-.022+Math.abs(lado)*.12,42,3.8);
-const fre=puxa(mola.f,montado&&K.B&&P.v>2&&P.g<.1?1:0,70,8);
+// A carga nos braços acompanha a desaceleração e alivia perto da parada.
+const carga=montado&&K.B&&P.g<.1?Math.min(1,Math.max(0,-aceF/10))*Math.min(1,P.v/3):0;
+const fre=Math.max(0,puxa(mola.f,carga,115,13));
 const y=puxa(mola.y,0,70,9),costas=puxa(mola.c,0,32,7),braco=puxa(mola.b,0,24,6),braco2=puxa(mola.d,0,20,6),k=grau?1:.6;
-const pose={cabX:Math.max(-.4,Math.min(.4,cabX)),cabZ,emb:Math.sin(embT/.35*Math.PI),vira:g*.75,bal:0,ginga:0,x:-onda*.18,roll:onda2*.45,yaw:0,chuteE:0,chuteD:0,z:fre*.13,y:y+Math.abs(inercia)*.05,nod:-inercia*.5,tchau:g,costas:costas+inercia+fre*.42,braco,braco2,joelho:0};
-for(const campo of ['cabX','cabZ','x','roll','z','y','nod','costas','braco','braco2'])pose[campo]*=intensidade;
-// A frenagem tem limites próprios, mesmo no molejo máximo.
-pose.z=Math.min(pose.z,.035);
-pose.costas=Math.min(pose.costas,.18);
-pose.cabX=Math.min(pose.cabX,.12);
+const pose={cabX:Math.max(-.4,Math.min(.4,cabX)),cabZ,emb:Math.sin(embT/.35*Math.PI),vira:g*.75,bal:0,ginga:0,x:-onda*.18,roll:onda2*.45,yaw:0,chuteE:0,chuteD:0,z:0,y:y+Math.abs(inercia)*.05,nod:-inercia*.5,tchau:g,costas:costas+inercia,braco,braco2,joelho:0};
+for(const campo of ['cabX','cabZ','x','roll','y','nod','costas','braco','braco2'])pose[campo]*=intensidade;
+// O quadril avança pouco. O tronco cede e o pescoço estabiliza o olhar.
+pose.z=.058*fre;
+pose.costas=.48*fre+Math.min(.18,pose.costas)*(1-.8*fre);
+pose.cabX=Math.min(.12,pose.cabX)*(1-.7*fre);
+pose.braco-=.065*fre;
+pose.braco2-=.065*fre;
 return pose}
 // moto
 let rodas=[],manopla,ponteiro;
