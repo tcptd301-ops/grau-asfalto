@@ -46,7 +46,7 @@ let S={din:1000,tem:[0],m:0,feitas:[],ext:['Bônus de boas-vindas +R$ 1000'],mc:
 try{Object.assign(S,JSON.parse(localStorage.getItem('grau1')||'{}'))}catch(e){}
 S.cfg=Object.assign({auto:true,off:{}},S.cfg);
 const save=()=>{try{localStorage.setItem('grau1',JSON.stringify(S))}catch(e){}};
-const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(1.5,devicePixelRatio));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(1.5,devicePixelRatio));R.shadowMap.enabled=false;document.body.prepend(R.domElement);
 const sc=new T.Scene();sc.background=new T.Color(0x8fc4ee);sc.fog=new T.Fog(0x8fc4ee,90,270);
 const cam=new T.PerspectiveCamera(65,1,.1,900);
 const sol=new T.DirectionalLight(0xfff1d6,.9);sol.castShadow=true;sol.shadow.mapSize.set(1024,1024);Object.assign(sol.shadow.camera,{left:-30,right:30,top:30,bottom:-30});
