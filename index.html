@@ -450,7 +450,6 @@ const gotas=[];for(let i=0;i<140;i++){const g=bloco(.025,.2,.025,mat(0x8fd0ff,{e
 // piscina e muro do terreno
 bloco(14,.12,20,marmore,61,.08,27);bloco(11,.14,17,mat(0x1fa6d8,{roughness:.05,metalness:.4}),61,.1,27);caixas.push([61,27,5.5,8.5]);
 muro(40,72,64,.5,2);muro(72,40,.5,64,2);muro(40,8,64,.5,2);muro(8,41,.5,62,2);
-for(let z=14;z<70;z+=9){muro(69,z,.6,.6,3,mat(0x5c3d22));for(const[s,y]of[[3,3.5],[2.1,4.7]]){mesh(new T.IcosahedronGeometry(s*.6,1),mat(0x2f7d32),69,y,z,casa)}}
 for(let k=8;k<80;k+=12){bloco(.3,.02,5,X.faixa,0,.03,k);bloco(5,.02,.3,X.faixa,k,.03,0)}
 // a quadra 0,0 passa a ser a mansão
 const criaAntes=cria;cria=(i,j)=>{if(i||j)return criaAntes(i,j);const g=new T.Group();sc.add(g);vivos.set('0,0',{g,caixas,i,j})};
