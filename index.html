@@ -184,6 +184,10 @@ const fre=puxa(mola.f,montado&&K.B&&P.v>2&&P.g<.1?1:0,70,8);
 const y=puxa(mola.y,0,70,9),costas=puxa(mola.c,0,32,7),braco=puxa(mola.b,0,24,6),braco2=puxa(mola.d,0,20,6),k=grau?1:.6;
 const pose={cabX:Math.max(-.4,Math.min(.4,cabX)),cabZ,emb:Math.sin(embT/.35*Math.PI),vira:g*.75,bal:0,ginga:0,x:-onda*.18,roll:onda2*.45,yaw:0,chuteE:0,chuteD:0,z:fre*.13,y:y+Math.abs(inercia)*.05,nod:-inercia*.5,tchau:g,costas:costas+inercia+fre*.42,braco,braco2,joelho:0};
 for(const campo of ['cabX','cabZ','x','roll','z','y','nod','costas','braco','braco2'])pose[campo]*=intensidade;
+// A frenagem tem limites próprios, mesmo no molejo máximo.
+pose.z=Math.min(pose.z,.035);
+pose.costas=Math.min(pose.costas,.18);
+pose.cabX=Math.min(pose.cabX,.12);
 return pose}
 // moto
 let rodas=[],manopla,ponteiro;
