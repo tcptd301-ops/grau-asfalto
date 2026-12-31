@@ -20,8 +20,11 @@ h1{margin:0;font:italic 900 34px Impact,"Arial Black",sans-serif;color:#ffb300;t
 .msg{padding:10px;border-radius:12px;background:#1f2c34;margin:8px 0;font-size:14px}.msg button{background:#00a884;margin-top:6px}#cel .linha{gap:4px}#cel .linha button{padding:8px 6px;font-size:12px}#cel h3{margin:14px 0 6px;font-size:15px}#cel .op{display:block;width:100%;margin:5px 0;background:#1f2c34;text-align:left}#cel .op.on{background:#e8420f;border-color:#ffb300}
 [hidden]{display:none!important}
 @media(max-height:520px){#extra{top:calc(8px + env(safe-area-inset-top,0px));right:130px;display:grid;grid-template-columns:repeat(3,auto);gap:6px}}
+#roubar{position:fixed;bottom:24%;left:50%;transform:translateX(-50%);z-index:18;pointer-events:auto;align-items:center;gap:9px;padding:11px 17px;color:#fff;font:700 14px system-ui;background:linear-gradient(120deg,#252737,#10121c);border:1px solid #ffaa48;border-radius:24px;box-shadow:0 4px 18px #0007;white-space:nowrap}
+#roubar:not([hidden]){display:flex}#roubar:active{transform:translateX(-50%) scale(.96)}
+#roubar kbd{color:#ffd68b;border:1px solid #ffffff40;padding:1px 5px;border-radius:5px}@media(pointer:coarse){#roubar kbd{display:none}}
 </style></head><body>
-<div id="jogo" hidden><div class="hud" id="top"></div><canvas id="mm" width="110" height="110"></canvas>
+<div id="jogo" hidden><button hidden id="roubar"><svg width="16" height="21" viewBox="0 0 16 22" fill="none" stroke="#ffba55" stroke-width="2"><rect x="2" y="1" width="12" height="20" rx="3"/><path d="M6 17h4"/></svg>Roubar celular <kbd>R</kbd></button><div class="hud" id="top"></div><canvas id="mm" width="110" height="110"></canvas>
 <div class="hud" id="extra"><button id="bP">📱 Celular</button><button id="bM">🏠 Garagem</button><button id="bC">📷 Seguir</button><button id="bE">🏍 Subir</button><button id="bH">📢</button></div>
 <div class="hud" id="esq"><button id="bL">◀</button><button id="bR">▶</button></div>
 <div class="hud" id="dir"><button id="bG">GRAU</button><button id="bK">✂️ CORTE</button><button id="bB">FREIO</button><button id="bA">ACELERA</button></div></div>
@@ -354,7 +357,44 @@ cv.oncontextmenu=e=>e.preventDefault();document.addEventListener('contextmenu',e
 cv.onpointerdown=e=>{if(e.pointerType==='mouse'&&e.button!==2)return;e.preventDefault();arr={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
 cv.onpointermove=e=>{if(!arr||e.pointerId!==arr.id)return;yaw-=(e.clientX-arr.x)*.008;pit=Math.max(-.6,Math.min(1.3,pit+(e.clientY-arr.y)*.005));arr.x=e.clientX;arr.y=e.clientY};
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=()=>arr=null;window.addEventListener('blur',()=>{arr=null;for(const k of Object.keys(K))K[k]=0});onwheel=e=>dist=Math.max(.5,Math.min(3,dist+e.deltaY*.001));
-function sobe(){if(!montado){if(Math.hypot(H.x-P.x,H.z-P.z)>4){fala('Chegue perto da moto');return}montado=true;som()}else{if(P.v>2){fala('Pare a moto pra descer');return}if(P.g>.05){fala('Abaixe a frente da moto');return}montado=false;P.g=gv=P.v=0;H.h=P.h;H.x=P.x+Math.cos(P.h)*1.2;H.z=P.z-Math.sin(P.h)*1.2;if(bate(H.x,H.z,.3)){H.x=P.x;H.z=P.z}}
+// Interpola o ângulo pelo caminho curto sem atravessar o personagem.
+function estadoCamera(){
+ const raio=camP===2?.3:Math.max(.5,cam.position.distanceTo(V3(H.x,1.2,H.z)));
+ return {pos:cam.position.clone(),foco:cam.getWorldDirection(V3(0,0,0)).multiplyScalar(raio).add(cam.position),fov:cam.fov};
+}
+function moverCamera(a,b,t){
+ const de=new T.Spherical().setFromVector3(a.pos.clone().sub(a.foco));
+ const ate=new T.Spherical().setFromVector3(b.pos.clone().sub(b.foco));
+ const delta=ate.theta-de.theta;
+ de.theta+=Math.atan2(Math.sin(delta),Math.cos(delta))*t;
+ de.phi+=(ate.phi-de.phi)*t;de.radius+=(ate.radius-de.radius)*t;
+ const foco=a.foco.clone().lerp(b.foco,t);
+ cam.position.setFromSpherical(de).add(foco);cam.lookAt(foco);
+ cam.fov=a.fov+(b.fov-a.fov)*t;cam.updateProjectionMatrix();
+}
+let transicaoMoto=null;
+function iniciarTransicao(){
+ heroi.updateWorldMatrix(true,true);
+ transicaoMoto={t:0,camera:estadoCamera(),pos:ossos[HIPS].getWorldPosition(V3(0,0,0)),
+  rot:ossos.map((o,i)=>i===HIPS?o.getWorldQuaternion(new T.Quaternion()):o.quaternion.clone())};
+}
+function animarTransicao(dt){
+ const a=transicaoMoto;
+ if(!a)return;
+ if(!jogando||cenaRoubo||(a.t+=dt)>=.65){transicaoMoto=null;return}
+ const t=a.t/.65,k=t*t*(3-2*t),arco=Math.sin(Math.PI*k);
+ heroi.updateWorldMatrix(true,false);
+ const pos=heroi.worldToLocal(a.pos.clone());
+ ossos[HIPS].position.lerp(pos,1-k);
+ ossos[HIPS].position.y+=.16*arco/ALT;
+ const inv=heroi.getWorldQuaternion(new T.Quaternion()).invert();
+ ossos.forEach((o,i)=>o.quaternion.slerp(i===HIPS?inv.multiply(a.rot[i]):a.rot[i],1-k));
+ ossos[16].rotation.z-=1.15*arco;
+ ossos[16].rotation.x-=.42*arco;
+ ossos[17].rotation.x+=.65*arco;
+ ossos[SPINE].rotation.x+=.19*arco;
+}
+function sobe(){if(cenaRoubo)return;if(!montado){if(Math.hypot(H.x-P.x,H.z-P.z)>4){fala('Chegue perto da moto');return}iniciarTransicao();montado=true;som()}else{if(P.v>2){fala('Pare a moto pra descer');return}if(P.g>.05){fala('Abaixe a frente da moto');return}iniciarTransicao();montado=false;P.g=gv=P.v=0;H.h=P.h;H.x=P.x+Math.cos(P.h)*1.2;H.z=P.z-Math.sin(P.h)*1.2;if(bate(H.x,H.z,.3)){H.x=P.x;H.z=P.z}}
 P.mar=1;P.preso=false;setTimeout(aplica);$('bE').textContent=montado?'🚶 Descer':'🏍 Subir';$('bA').textContent=montado?'ACELERA':'ANDAR';$('bB').textContent=montado?'FREIO':'VOLTAR';$('bG').textContent=montado?'GRAU':'CORRER';$('dir').classList.toggle('moto',montado);K.K=0}
 onkeydown=e=>{if(e.code==='KeyE'&&jogando&&!e.repeat)sobe();if(e.code==='KeyC'&&jogando)$('bC').onclick();if(teclas[e.code]){K[teclas[e.code]]=1;e.preventDefault()}};onkeyup=e=>{if(teclas[e.code])K[teclas[e.code]]=0};
 // missões
@@ -419,6 +459,7 @@ window.JOY={x:0,y:0,ag:false,a:0,py:0,vy:0};
 function chaoEm(x,z){if(x>30.8&&x<46.2&&z>20.5&&z<35.5)return .12;if(x>8&&x<18&&z>11&&z<27)return .105;if(x>8&&x<72&&z>8&&z<72)return .06;
 const mx=((x%80)+80)%80,mz=((z%80)+80)%80;return mx>8&&mx<72&&mz>8&&mz<72?.04:0}
 // Pedestres. Cada morador tem seu próprio esqueleto, mas compartilha malha e texturas.
+let cenaRoubo=null;
 const pedestres=(()=>{
 // Nome, jaqueta, detalhe, bermuda, boné, pele, mandíbula, nariz, maçãs do rosto, barba, altura, óculos
 const estilos=[
@@ -709,8 +750,8 @@ function posar(p,m,t){
    b[os[2]].quaternion.slerp(QX(.05),corre);
   }
  }
- p.celular.visible=le>.05;
- if(p.celular.visible){
+ p.celular.visible=!p.semCelular&&le>.05;
+ if(p.celular.visible&&!p.semCelular){
   const inversa=junta(b,7).q.invert();
   p.celular.position.set(-.018,.095,.071).applyQuaternion(inversa).divideScalar(ALT);
   p.celular.quaternion.copy(inversa).multiply(QY(.28)).multiply(QX(.52+.03*ar));
@@ -771,6 +812,163 @@ function rua(p,x,z,dt){
  p.raiz.rotation.y=rumo+Math.atan2(p.desvio-anterior,Math.max(.001,dt*2.8));
  return (x-px)**2+(z-pz)**2;
 }
+const botao=$('roubar');
+function alvo(){
+ const j=window.JOY;
+ if(!jogando||montado||transicaoMoto||cenaRoubo||camP===3||j.py||j.vy||j.ag||!$('cel').hidden||!$('painel').hidden)return null;
+ let melhor=null,limite=2.35;
+ for(const p of lista){
+  if(p.semCelular||!p.raiz.visible||!p.celular.visible||p.baixo||p.celular.scale.x<.99)continue;
+  const {x,z}=p.raiz.position,dx=x-H.x,dz=z-H.z,d=Math.hypot(dx,dz);
+  if(d>=limite||d<.01)continue;
+  const fx=x-.76*dx/d,fz=z-.76*dz/d;
+  if(bate(fx,fz,.3)||naMoto(fx,fz))continue;
+  let livre=true;
+  for(let l=0;l<=d;l+=.15){
+   const a=H.x+dx*l/d,b=H.z+dz*l/d;
+   if(bate(a,b,.25)||naMoto(a,b)){livre=false;break}
+  }
+  if(livre){melhor=p;limite=d}
+ }
+ return melhor;
+}
+const virar=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
+botao.onclick=()=>{
+ const p=alvo();
+ if(!p)return;
+ const base=p.raiz.position.clone(),h=Math.atan2(base.x-H.x,base.z-H.z);
+ const f=V3(Math.sin(h),0,Math.cos(h)),lado=V3(-f.z,0,f.x);
+ const fim=base.clone().addScaledVector(f,-.76);
+ const inicio=heroi.position.clone();
+ for(let l=.4;l<3;l+=.3)if(bate(base.x+lado.x*l,base.z+lado.z*l,.2)){lado.negate();break}
+ cenaRoubo={andar:acao(p.tempo%32).v,camInicio:estadoCamera(),p,base,h,f,lado,inicio,fim,rumo:H.h,angulo:p.raiz.rotation.y,t:0,passos:.32+inicio.distanceTo(fim)*.37};
+ botao.hidden=true;$('jogo').inert=true;arr=null;H.v=0;
+ for(const k in K)K[k]=0;
+};
+window.addEventListener('keydown',e=>{
+ if(cenaRoubo){e.stopImmediatePropagation();return}
+ if(e.code==='KeyR'&&!e.repeat&&!botao.hidden)botao.click();
+},true);
+// Mistura também ombro, cotovelo e orientação do punho nas bordas do gesto.
+function gesto(b,os,destino,polo,rotacao,peso){
+ if(peso<=0)return;
+ const antes=os.slice(0,3).map(i=>b[i].quaternion.clone());
+ membro(b,os,destino,polo,rotacao);
+ antes.forEach((q,i)=>b[os[i]].quaternion.slerp(q,1-peso));
+}
+// O tempo da reação começa após a aproximação. A recuperação continua com o jogador livre.
+// Pêndulo invertido apoiado nos pés. Impulso inicial do empurrão e gravidade em m/s².
+function inclinacao(c,t){
+ const q=c.queda||(c.queda={tempo:0,angulo:0,vel:1.18});
+ const fim=Math.max(0,t-1.22),limite=1.455;
+ while(q.tempo<fim&&q.angulo<limite){
+  const dt=Math.min(1/240,fim-q.tempo);
+  q.vel+=dt*(9.81*Math.sin(q.angulo)/(.97*c.p.escala)-.62*q.vel);
+  q.angulo=Math.min(limite,q.angulo+q.vel*dt);
+  q.tempo+=dt;
+  if(q.angulo===limite){q.impacto=q.tempo;q.vel=0}
+ }
+ return q.angulo;
+}
+// Usa os mesmos pesos da malha renderizada. Só calcula X/Z perto de desníveis.
+function apoiarNoPiso(p){
+ const {raiz,corpo}=p;
+ raiz.updateMatrixWorld(true);
+ corpo.skeleton.update();
+ const m=corpo.skeleton.boneMatrices,a=corpo.geometry.attributes;
+ const v=a.position.array,os=a.skinIndex.array,w=a.skinWeight.array;
+ const {x,z}=raiz.position,piso=chaoEm(x,z);
+ const borda=[-2.2,2.2].some(dx=>[-2.2,2.2].some(dz=>chaoEm(x+dx,z+dz)!==piso));
+ let ajuste=-Infinity;
+ for(let i=0,j=0;i<v.length;i+=3,j+=4){
+  const X=v[i],Y=v[i+1],Z=v[i+2];
+  let py=0,px=0,pz=0;
+  for(let k=j;k<j+4;k++){
+   const peso=w[k];if(!peso)continue;
+   const n=os[k]*16;
+   py+=peso*(m[n+1]*X+m[n+5]*Y+m[n+9]*Z+m[n+13]);
+   if(borda){
+    px+=peso*(m[n]*X+m[n+4]*Y+m[n+8]*Z+m[n+12]);
+    pz+=peso*(m[n+2]*X+m[n+6]*Y+m[n+10]*Z+m[n+14]);
+   }
+  }
+  ajuste=Math.max(ajuste,(borda?chaoEm(px,pz):piso)-py);
+ }
+ raiz.position.y+=ajuste;
+}
+function reacao(c,t){
+ const {p,base,h,f,angulo}=c,b=p.b;
+ const volta=suave((t-2.85)/1.32),susto=suave((t-.42)/.51)*(1-volta);
+ const anguloQueda=inclinacao(c,t)*(1-volta),cai=anguloQueda/1.455;
+ const dobra=suave((t-1.19)/.49)*(1-volta);
+ const desde=t-1.22-c.queda.impacto;
+ const impacto=desde>=0?Math.sin(22*desde)*Math.exp(-11*desde):0;
+ p.raiz.rotation.set(-anguloQueda,virar(angulo,h+Math.PI,suave(c.t/.52)*(1-volta)),0,'YXZ');
+ p.raiz.position.copy(base).addScaledVector(f,.26*dobra+.12*cai);
+ posar(p,{le:1-suave((t-.42)/.52),baixo:0,v:c.andar*(1-suave(c.t/.38)),corre:0},p.tempo%32);
+ b[HEAD].rotation.x+=susto*(-.22+.5*cai);
+ b[SPINE].rotation.x+=.17*dobra+.095*impacto;
+ for(let n=0;n<2;n++){
+  const s=n?-1:1,os=BRACO[n];
+  if(susto){
+   const mao=junta(b,os[2]).p.lerp(V3(s*(.35+.26*cai),1.86-.58*cai,.11+.14*dobra),susto);
+   gesto(b,os,mao,V3(s,-.6,-.25),QX(-2.95+1.7*cai),suave(susto*2));
+  }
+  const [coxa,joelho]=PERNA[n],flex=dobra*(n?.46:.79);
+  b[coxa].rotation.x-=flex;
+  b[joelho].rotation.x+=flex*1.65+.09*impacto;
+ }
+ if(t>=1.19)apoiarNoPiso(p);
+}
+function encenar(c,dt){
+ const {p,base,h,f,lado,inicio,fim,rumo,passos}=c;
+ c.t+=dt;
+ const t=c.t-passos,u=suave(c.t/passos);
+ heroi.position.lerpVectors(inicio,fim,u);
+ H.x=heroi.position.x;H.z=heroi.position.z;H.h=heroi.rotation.y=virar(rumo,h,suave(c.t/.52));
+ reacao(c,t);
+ const pega=suave((t+.14)/.56),puxa=suave((t-.42)/.53),guarda=suave((t-1.14)/.67);
+ const empurra=janela(t,.86,1.76,.415);
+ ossos[SPINE].rotation.x+=.13*(pega-puxa)+.37*empurra;
+ ossos[CHEST].rotation.y+=.23*(pega-puxa)-.33*empurra;
+ ossos[HEAD].rotation.x+=.18*(pega-puxa)-.24*empurra;
+ const pulso=junta(ossos,11).p;
+ if(!c.contato)c.contato=V3(0,0,0);
+ if(!p.semCelular){
+  heroi.updateWorldMatrix(true,false);
+  c.contato.copy(heroi.worldToLocal(p.celular.getWorldPosition(V3(0,0,0)))).multiplyScalar(ALT);
+  c.contato.z-=.085;
+ }
+ pulso.lerp(c.contato,pega).lerp(V3(-.21,1.29,.25),puxa).lerp(V3(-.18,.96,.09),guarda);
+ gesto(ossos,BRACO[1],pulso,V3(-.45,-1,-.4),QX(-1.56*pega-.65*puxa+2.1*guarda),suave(pega*2)*(1-suave((t-1.81)/.49)));
+ if(t>=.42&&!p.semCelular){
+  // Preserva a posição mundial do aparelho na troca de mãos.
+  ossos[11].attach(p.celular);p.semCelular=true;
+ }
+ if(p.semCelular){
+  if(!c.tamanho)c.tamanho=p.celular.scale.clone();
+  p.celular.scale.copy(c.tamanho).multiplyScalar(1-suave((guarda-.78)/.22));
+  p.celular.visible=guarda<1;
+ }
+ if(empurra){
+  const mao=junta(ossos,7).p.lerp(V3(.12,1.4,.68),empurra);
+  gesto(ossos,BRACO[0],mao,V3(1,-.6,-.4),QX(-2.76*empurra),suave(empurra*2));
+ }
+ pele.todo.visible=true;pele.fp.visible=false;
+ const centro=base.clone().lerp(heroi.position,.5).addScaledVector(f,.58*suave((t-1.15)/.82));
+ centro.y=1.04-.14*suave((t-1.32)/.75);
+ const tomada=centro.clone().addScaledVector(lado,Math.max(2.85,2.15/cam.aspect)+.74*suave((t-1.1)/.83)/cam.aspect).addScaledVector(f,-.72);
+ tomada.y=1.48;
+ const entrada=suave(c.t/.55),saida=suave((t-1.96)/.64);
+ const plano={pos:tomada,foco:centro,fov:49};
+ if(saida>0)moverCamera(plano,estadoCamera(),saida);
+ else moverCamera(c.camInicio,plano,entrada);
+ if(t>=2.6){
+  p.b[7].add(p.celular);p.recuperando=c;
+  cenaRoubo=null;$('jogo').inert=false;
+  S.celulares=(S.celulares||0)+1;save();fala('Celular guardado • Total '+S.celulares);
+ }
+}
 function atualizar(dt){
  const x=cam.position.x,z=cam.position.z;
  if(jogando&&!S.cfg.fx){
@@ -784,11 +982,22 @@ function atualizar(dt){
  }
  for(const p of lista){
   if(!jogando){p.raiz.visible=false;continue}
+  if(p===cenaRoubo?.p)continue;
+  if(p.recuperando){
+   const c=p.recuperando;c.t+=dt;
+   reacao(c,c.t-c.passos);
+   if(c.t-c.passos<4.17)continue;
+   p.recuperando=null;p.retomada=0;
+  }
   p.tempo+=dt;
   const t=p.tempo%32;
   const parado=!p.baixo&&pausa(t)===1;
   p.baixo=parado?0:agachamento(p,x,z);
   const m=acao(t,p.baixo);
+  if(p.semCelular){
+   p.retomada=Math.min(1,p.retomada+dt/.52);
+   m.v=(m.v+.28*m.le)*suave(p.retomada);m.le=0;
+  }
   const avanco=dt*m.v*p.escala;
   p.dist+=avanco;
   p.fase=(p.fase+tau*avanco/(p.escala*(1.36+.98*m.corre-.55*m.baixo)))%tau;
@@ -803,12 +1012,15 @@ function atualizar(dt){
   p.espera=d2<10*10?0:d2<22*22?1/30:1/16;
   posar(p,m,t);
  }
+ if(cenaRoubo)encenar(cenaRoubo,dt);
+ const mostrar=!!alvo();
+ if(botao.hidden===mostrar)botao.hidden=!mostrar;
 }
 return {atualizar};
 })();
 
 function loop(t){const dt=Math.min(.05,(t-ant)/1000||0);ant=t;
-if(jogando)passo(dt);ronco(jogando&&montado);
+if(jogando&&!cenaRoubo)passo(dt);ronco(jogando&&montado);
 const eu=montado?P:H;mundo(camP===3?livre.x:eu.x,camP===3?livre.z:eu.z,vivos.size<10?49:1);
 bike.position.set(P.x,0,P.z);bike.rotation.set(0,P.h,0);
 const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(sentado0?(P.g>.12?S.mg:S.mc):0,dt);
@@ -817,7 +1029,11 @@ rodas.forEach(w=>w.rotation.x+=(P.v-(P.re||0))*dt/w.userData.r);P.reb=(P.reb||0)
 const sentado=jogando&&montado,fp=camP===2&&jogando;pele.todo.visible=!fp;pele.fp.visible=fp;heroi.visible=jogando;manopla.rotation.x=fit===AJUSTE_BMW?0:-acel*.95;ponteiro.rotation.z=-2.3+Math.min(1,P.rpm/M[S.m][3])*4.1;if(U.tft)U.tft();
 if(sentado){if(corta){const tr=acel*.006;U.corpo.position.y+=(Math.random()-.5)*tr;}
 if(heroi.parent!==U.corpo)U.corpo.add(heroi);heroi.position.set(0,0,0);heroi.rotation.set(0,0,0);pilota(fit,acel,P.g,P.inc,mj)}
-else{if(heroi.parent!==sc)sc.add(heroi);heroi.position.set(H.x,chaoEm(H.x,H.z)+window.JOY.py,H.z);heroi.rotation.set(0,H.h,0);anima(H.v,dt)}
+else{if(heroi.parent!==sc)sc.add(heroi);heroi.position.set(H.x,chaoEm(H.x,H.z)+window.JOY.py,H.z);heroi.rotation.set(0,H.h,0);if(cenaRoubo){
+ const {inicio,fim,t,passos}=cenaRoubo,u=Math.min(1,(t+dt*.5)/passos);
+ anima(6*u*(1-u)*inicio.distanceTo(fim)/passos,dt);
+}else anima(H.v,dt)}
+animarTransicao(dt);
 bike.updateMatrixWorld(true);
 if(!jogando){giro+=dt*.4;const d=innerWidth<innerHeight?4:3;cam.position.set(P.x+Math.sin(giro)*d,1.5,P.z+Math.cos(giro)*d);cam.lookAt(P.x,.6,P.z);heroi.visible=false}
 else if(camP===3){const fr=new T.Vector3(Math.sin(yaw)*Math.cos(pit),-Math.sin(pit),Math.cos(yaw)*Math.cos(pit));livre.addScaledVector(fr,((K.A?1:0)-(K.B?1:0))*25*dt);yaw+=((K.L?1:0)-(K.R?1:0))*dt*2;livre.y=Math.max(.5,livre.y+(K.G?8*dt:0));cam.position.copy(livre);cam.lookAt(livre.clone().add(fr))}
@@ -831,6 +1047,10 @@ const alto=window.DENTRO||tapado,pt=alto?Math.max(pit,1):pit,dc=alto?Math.max(d,
 cam.position.set(px-Math.sin(a)*Math.cos(pt)*dc,Math.max(.4,1.2+Math.sin(pt)*dc),pz-Math.cos(a)*Math.cos(pt)*dc);cam.lookAt(px,1.2,pz)}
 cam.fov=(camP===2&&jogando&&cam.aspect<1?86:65)+(montado?P.v*.22:0);cam.near=camP===2?.04:.1;cam.updateProjectionMatrix();
 sol.position.set(eu.x+30,30,eu.z+18);sol.target.position.set(eu.x,0,eu.z);
+if(transicaoMoto&&camP<2){
+ const k=transicaoMoto.t/.65;
+ moverCamera(transicaoMoto.camera,estadoCamera(),k*k*(3-2*k));
+}
 pedestres.atualizar(dt);
 window.FX?FX(dt,corta):R.render(sc,cam);requestAnimationFrame(loop)}
 garagem();requestAnimationFrame(loop);
