@@ -130,7 +130,27 @@ const deslocOsso=V3(0,0,0);
 function noModelo(i){const p=V3(0,0,0),q=new T.Quaternion();for(const k of cadeias[i]){p.add(deslocOsso.copy(ossos[k].position).applyQuaternion(q));q.multiply(ossos[k].quaternion)}return{p,q}}
 let passo0=0,ritmoPe=0,corridaPe=0,viradaPe=0,saltoPe=0;
 // A distância dita a passada. Só a pose é amortecida.
+// Conserva a pose original em repouso, no salto e durante a cena.
+let misturaPassos=0;
+const poseBase=ossos.map(()=>new T.Quaternion()),quadrilBase=V3(0,0,0);
 function anima(vel,dt){
+ const J=window.JOY;
+ const ativo=jogando&&!cenaRoubo&&J.py===0&&(Math.abs(vel)>.04||J.a>.01);
+ misturaPassos=(!jogando||cenaRoubo||J.py>0)?0:T.MathUtils.clamp(misturaPassos+(ativo?1:-1)*dt*9,0,1);
+ animaBase(vel,dt);
+ if(!misturaPassos)return;
+ if(misturaPassos<1){
+  quadrilBase.copy(ossos[HIPS].position);
+  ossos.forEach((o,i)=>poseBase[i].copy(o.quaternion));
+ }
+ zera();
+ pedestres.animarJogador(vel,dt,J.a);
+ if(misturaPassos<1){
+  ossos[HIPS].position.lerp(quadrilBase,1-misturaPassos);
+  ossos.forEach((o,i)=>o.quaternion.slerp(poseBase[i],1-misturaPassos));
+ }
+}
+function animaBase(vel,dt){
 const v=Math.abs(vel),t=performance.now()/1000,J=window.JOY;
 const mistura=1-Math.exp(-15*dt);
 ritmoPe+=(Math.min(1,v/1.2)-ritmoPe)*mistura;
@@ -807,10 +827,29 @@ function passadaCorrida(f,pe,giro,mistura){
  pe.x*=1-.32*mistura;
  return giro+(ler(3)-giro)*mistura;
 }
+const jogador={b:ossos,fase:0,tempo:0,id:0,olhar:0};
+function animarJogador(vel,dt,baixo){
+ const v=Math.abs(vel),corre=suave((v-3)/3)*(1-baixo);
+ jogador.tempo+=dt;
+ // A fase acompanha a distância, inclusive ao andar de costas.
+ jogador.fase=((jogador.fase+tau*vel*dt/(1.36+.98*corre-.55*baixo))%tau+tau)%tau;
+ poseCorpo(jogador,{v,corre,baixo,le:0},0);
+}
 function posar(p,m,t){
- const {b,fase,id}=p,{corre,baixo,le,v}=m;
+ const {le}=m,{id,b}=p,ar=Math.sin(p.tempo*1.85+id);
  p.corpo.material.userData.bolso.value=le;
  p.corpo.material.userData.piscar.value=janela(p.tempo%(3.1+id*.17),1.2,1.39,.08);
+ poseCorpo(p,m,t);
+ p.celular.visible=!p.semCelular&&le>.05;
+ if(p.celular.visible&&!p.semCelular){
+  const inversa=junta(b,7).q.invert();
+  p.celular.position.set(-.018,.095,.071).applyQuaternion(inversa).divideScalar(ALT);
+  p.celular.quaternion.copy(inversa).multiply(QY(.28)).multiply(QX(.52+.03*ar));
+  p.celular.scale.setScalar(suave(le*2));
+ }
+}
+function poseCorpo(p,m,t){
+ const {b,fase,id}=p,{corre,baixo,le,v}=m;
  const anda=suave(v/.75),bal=Math.sin(fase)*anda,peso=Math.cos(fase)*anda;
  const ar=Math.sin(p.tempo*1.85+id),ritmo=1.36+.98*corre-.55*baixo;
  const alturaBase=.967-.337*baixo+.004*ar*(1-anda)+(.027+.025*corre)*Math.cos(fase*2)*anda-.026*anda;
@@ -855,14 +894,7 @@ function posar(p,m,t){
    b[os[2]].quaternion.slerp(QX(.05),corre);
   }
  }
- p.celular.visible=!p.semCelular&&le>.05;
- if(p.celular.visible&&!p.semCelular){
-  const inversa=junta(b,7).q.invert();
-  p.celular.position.set(-.018,.095,.071).applyQuaternion(inversa).divideScalar(ALT);
-  p.celular.quaternion.copy(inversa).multiply(QY(.28)).multiply(QX(.52+.03*ar));
-  p.celular.scale.setScalar(suave(le*2));
  }
-}
 const campo=new T.Frustum(),matriz=new T.Matrix4(),esfera=new T.Sphere(V3(0,0,0),1.36);
 const lista=estilos.map((_,i)=>pessoa(i));
 const tau=2*Math.PI;
@@ -1680,7 +1712,7 @@ function marcarRadar(mm,X,Y){
  mm.fillStyle=Math.floor(busca.t*5)%2?'#ed2041':'#146aff';mm.fill();
  mm.lineWidth=1.4;mm.strokeStyle='#fff';mm.stroke();
 }
-return {atualizar,marcarRadar};
+return {atualizar,marcarRadar,animarJogador};
 })();
 
 function loop(t){const dt=Math.min(.05,(t-ant)/1000||0);ant=t;
