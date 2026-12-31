@@ -416,20 +416,38 @@ S.m=vis;save();som();nRasp=0;semPlaca=false;tombo=lat=latv=0;raspando=false;gara
 $('bM').onclick=()=>{jogando=false;P.g=gv=P.inc=acel=0;queda=false;mis=null;alvo.visible=false;$('jogo').hidden=true;$('menu').hidden=false;$('cel').hidden=true;vis=S.m;garagem()};
 $('bP').onclick=()=>celular('zap');$('bC').onclick=()=>{camP=(camP+1)%4;yaw=0;pit=camP===2?.5:.3;$('bC').textContent='📷 '+CAMS[camP];if(camP===3){livre.copy(cam.position);yaw=(montado?P.h:H.h);pit=.2}};$('bE').onclick=sobe;$('bH').onclick=()=>{som();bip(420,.4)};
 const mm=$('mm').getContext('2d');
+const inicioEquilibrio=70*Math.PI/180;
+let equilibrioGrau=null; // null até o primeiro cruzamento de 70° da manobra
 function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda)&&!(embT>.12),B=!l&&K.B,vira=l?0:(K.L?1:0)-(K.R?1:0);const lim=max*P.mar/6;
 if(montado){const v0=P.v,h0=P.h,g0=P.g,gv0=gv;
 // motor com arrasto do ar, freio motor e freio
 let dv=A&&!emb?b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv-(B?8:0))*dt;esterco+=(vira-esterco)*Math.min(1,dt*(vira?4:12));P.v=Math.max(0,P.v);
 P.h+=esterco*dt*Math.min(1,P.v/6)*(2.4/(1+P.v/40))*(P.g>.3?.55:1);
 // grau: a rabeta apoia no chão; só cai se balançar demais pros lados
+if(g0===0)equilibrioGrau=null;
+const tq=toque(),lim2=tq.g;
+if(equilibrioGrau&&(B||tombo>0||P.v<=0)){
+ equilibrioGrau=false;
+ queda=true;
+}
 const puxando=!l&&!queda&&tombo<=0&&K.G&&P.v>3;
+if(equilibrioGrau&&!puxando){
+ // Amortece a subida e afasta a rabeta do piso ao soltar o grau.
+ const alvo=Math.min(g0,Math.max(inicioEquilibrio,lim2-.075));
+ gv=(gv+80*(alvo-g0)*dt)*Math.exp(-15*dt);
+ P.g=Math.max(inicioEquilibrio,g0+gv*dt);
+}else{
 const gravidade=1.7*Math.max(.45,Math.cos(P.g*1.25));
 // Ao soltar o grau, reduz o impulso residual e acelera o retorno da frente.
 if(!puxando&&gv>0)gv*=Math.exp(-14*dt);
 gv+=((puxando?6.5:0)-gravidade-(!puxando&&P.g>0?5.8:0)-(P.v<3?4:0)-(B?4:0))*dt;
 gv*=1-dt*2.2;P.g+=gv*dt;
 if(P.g<=0){P.g=0;gv=Math.max(0,gv)}
-const tq=toque(),lim2=tq.g;if(P.g>=lim2){P.g=lim2;if(gv>0)gv=-gv*.1}
+}
+if(P.g>=lim2){P.g=lim2;if(gv>0)gv=-gv*.1}
+if(equilibrioGrau===null&&P.g>=inicioEquilibrio){
+ equilibrioGrau=Math.random()<.70&&!B;
+}
 const antes=raspando;raspando=tombo<=0&&P.g>lim2-.035&&P.v>.5;
 if(raspando){P.v=Math.max(0,P.v-1.5*dt);if(!antes&&livreT>.25){bip(110,.12)}livreT=0}else livreT+=dt;
 if(raspando)tRasp+=dt;else if(livreT>.4||tombo>0)tRasp=0;if(tq.placa&&tRasp>=7&&tRasp-dt<7){nRasp++;if(nRasp>=3)cai();else fala(`Raspada de 7 s: ${nRasp}/3`)}if(tRasp>10){tombo=1.6;ladoT=Math.random()<.5?-1:1;tRasp=lat=latv=0;raspando=false;fala('💥 Caiu! Raspou tempo demais.');bip(60,.5)}
