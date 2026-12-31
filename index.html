@@ -452,7 +452,38 @@ let x=Math.tanh((tubo+grito+sopro+mec+est(p)*3+p*.25)*(1.3+gas*1.4));
 const y=x-ant+.995*dc;ant=x;dc=y;brilho+=(y-brilho)*(.35+.5*alto);let z=0;for(let k=0;k<7;k++)z+=eq[k](brilho)*g[k];vs+=(vg-vs)*.002;porta+=((presa?.5:fora?.16:1.25)-porta)*.02;bt*=Math.exp(-1/(sr*.008));bf+=2*Math.PI*(95+90*bt)/sr;const estouro=bt*(rnd()*.75+Math.sin(bf)*.9);
 out[i]=Math.tanh((z*(alvo.corte?vs:1)*porta*(.55+.45*gas)*1.7+estouro)*1.5)*.95*(alvo.corte?1:alvo.marcha?.9:.83)}}}}
 let s1k,s1kVol,marAnt=1;
-function ronco(on){if(!AC)return;const bmw=usaBMW(S.m);
+let ruidoPlaca,metalPlaca;
+function atritoPlaca(ativo){
+ if(!ativo){
+  if(metalPlaca){
+   metalPlaca.g.gain.setTargetAtTime(0,AC.currentTime,.012);
+   metalPlaca.src.stop(AC.currentTime+.08);metalPlaca=null;
+  }
+  return;
+ }
+ if(!metalPlaca){
+  if(!ruidoPlaca){
+   ruidoPlaca=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+   const d=ruidoPlaca.getChannelData(0);
+   let r=0;
+   for(let i=0;i<d.length;i++){
+    if(i%240===0)r=.24+Math.random()*.76;
+    d[i]=(Math.random()*2-1)*r;
+   }
+  }
+  const src=AC.createBufferSource(),g=AC.createGain();
+  src.buffer=ruidoPlaca;src.loop=true;g.gain.value=0;
+  for(const [hz,q] of [[1650,.85],[3550,7],[5300,12]]){
+   const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=hz;f.Q.value=q;
+   src.connect(f);f.connect(g);
+  }
+  g.connect(AC.destination);src.start();metalPlaca={src,g};
+ }
+ const carga=Math.min(1,P.v/16);
+ metalPlaca.src.playbackRate.setTargetAtTime(.6+carga,AC.currentTime,.05);
+ metalPlaca.g.gain.setTargetAtTime((semPlaca ? .5 : 1)*(.14+.22*carga),AC.currentTime,.02);
+}
+function ronco(on){if(!AC)return;atritoPlaca(on&&raspando&&!cenaRoubo);const bmw=usaBMW(S.m);
 if(bmw&&!s1k){s1k=criaS1000(AC.sampleRate);const no=AC.createScriptProcessor(1024,1,1);no.onaudioprocess=e=>s1k.gera(e.outputBuffer.getChannelData(0));s1kVol=AC.createGain();s1kVol.gain.value=0;no.connect(s1kVol);s1kVol.connect(AC.destination);s1k.no=no}
 if(s1kVol)s1kVol.gain.setTargetAtTime(bmw&&on?.85:0,AC.currentTime,.05);
 if(bmw){vol.gain.setTargetAtTime(0,AC.currentTime,.03);const a=s1k.alvo;a.rpm=corta?M[S.m][3]*.985:P.rpm;a.gas=corta||(K.A||K.G)&&!(embT>.12)?1:0;a.corte=corta?1:0;a.marcha=P.preso?1:0;if(P.mar>marAnt&&K.A)a.troca=1;marAnt=P.mar;return}
@@ -549,9 +580,9 @@ S.m=vis;save();som();tRasp=nRasp=0;semPlaca=false;tombo=lat=latv=0;raspando=fals
 $('bM').onclick=()=>{jogando=false;P.g=gv=P.inc=acel=0;queda=false;mis=null;alvo.visible=false;$('jogo').hidden=true;$('menu').hidden=false;$('cel').hidden=true;vis=S.m;garagem()};
 $('bP').onclick=()=>celular('zap');$('bC').onclick=()=>{camP=(camP+1)%4;yaw=0;pit=camP===2?.5:.3;$('bC').textContent='📷 '+CAMS[camP];if(camP===3){livre.copy(cam.position);yaw=(montado?P.h:H.h);pit=.2}};$('bE').onclick=sobe;
 const mm=$('mm').getContext('2d');
-const inicioEquilibrio=58*Math.PI/180;
-let equilibrioGrau=null;
-function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda)&&!(embT>.12),B=!l&&K.B,vira=l?0:entradaDirecao();const lim=max*P.mar/6,forca=montado&&K.G&&!K.A ? .35 : 1;
+const inicioEquilibrio=69*Math.PI/180;
+
+function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda&&P.g<inicioEquilibrio)&&!(embT>.12),B=!l&&K.B,vira=l?0:entradaDirecao();const lim=max*P.mar/6,forca=montado&&K.G&&!K.A ? .35 : 1;
 if(montado){const v0=P.v,h0=P.h,g0=P.g,gv0=gv;
 // motor com arrasto do ar, freio motor e freio
 let dv=A&&!emb?forca*b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv-(B?8:0))*dt;
@@ -564,32 +595,39 @@ trilho.style.setProperty('--virar',(-59*esterco).toFixed(1)+'px');
 P.v=Math.max(0,P.v);
 P.h+=esterco*dt*Math.min(1,P.v/6)*(2.25/(1+(P.v/21)**1.5))*(1-.52*Math.min(1,P.g/.95));
 // grau: a rabeta apoia no chão; só cai se balançar demais pros lados
-if(g0<inicioEquilibrio-.12)equilibrioGrau=null;
+
 const tq=toque(),lim2=tq.g;
-if(equilibrioGrau&&(B||tombo>0||P.v<=0)){
- equilibrioGrau=false;
- queda=true;
-}
-const puxando=!l&&!queda&&!B&&tombo<=0&&K.G&&P.v>3;
-if(equilibrioGrau&&!puxando&&K.A){
- // Amortece a subida e afasta a rabeta do piso ao soltar o grau.
- const alvo=Math.min(lim2-.105,inicioEquilibrio+.08);
- gv=(gv+80*(alvo-g0)*dt)*Math.exp(-15*dt);
- P.g=Math.min(lim2,Math.max(0,g0+gv*dt));
+if((B||tombo>0)&&g0>0){queda=true}
+const puxando=!l&&!queda&&!B&&tombo<=0&&(K.G||K.A&&g0>.15)&&P.v>=5/3.6;
+if(g0>=inicioEquilibrio&&!queda&&!B&&tombo<=0){
+
+ const alvo=K.A&&A&&!emb?lim2:inicioEquilibrio;
+ const passoG=(alvo>g0?.52:1.05)*dt;
+ P.g=g0+Math.max(-passoG,Math.min(passoG,alvo-g0));gv=0;
 }else{
 const gravidade=1.7*Math.max(.45,Math.cos(P.g*1.25));
 // Ao soltar o grau, reduz o impulso residual e acelera o retorno da frente.
 if(!puxando&&gv>0)gv*=Math.exp(-14*dt);
-gv+=((puxando?9.2-2.5*Math.min(1,P.g/lim2):0)-gravidade-(!puxando&&P.g>0?5.8:0)-(P.v<3?4:0)-(B?4:0))*dt;
+gv+=((puxando?9.2-2.5*Math.min(1,P.g/lim2):0)-gravidade-(!puxando&&P.g>0?5.8:0)-(P.v<5/3.6?4:0)-(B?4:0))*dt;
 gv*=1-dt*2.2;P.g+=gv*dt;
 if(P.g<=0){P.g=0;gv=Math.max(0,gv)}
 }
 if(P.g>=lim2){P.g=lim2;if(gv>0)gv=-gv*.1}
-if(equilibrioGrau===null&&P.g>=inicioEquilibrio){
- equilibrioGrau=!B&&tombo<=0;
+if(g0<inicioEquilibrio&&P.g>=inicioEquilibrio&&!queda){
+ P.g=inicioEquilibrio;gv=0;
 }
-const antes=raspando;raspando=tombo<=0&&P.g>lim2-.035&&P.v>.5;
-if(raspando){P.v=Math.max(0,P.v-1.5*dt);if(!antes&&livreT>.25){bip(110,.12)}livreT=0}else livreT+=dt;
+raspando=tombo<=0&&P.g>=lim2-1e-6&&P.v>.5;
+if(raspando){
+ if(tq.placa){
+  // Atrito líquido sob aceleração, com mais resistência em alta velocidade.
+  P.v=Math.max(0,Math.min(P.v,v0)-(1.35+.045*v0)*dt);
+ }else P.v=Math.max(0,P.v-1.5*dt);
+}
+if(tombo<=0&&Math.max(g0,P.g)>.15&&Math.min(v0,P.v)<5/3.6){
+ tombo=1.6;ladoT=Math.random()<.5?-1:1;queda=true;
+ gv=lat=latv=0;raspando=false;
+ fala('Caiu! Abaixo de 5 km/h no grau.');
+}
 // Cada contato contínuo conta uma única vez.
 const tempoAnterior=tRasp;
 tRasp=raspando?tRasp+dt:0;
@@ -2037,7 +2075,15 @@ function angulo(U,y,z){const dy=y-U.fit.r,dz=z-U.fit.zr,h=Math.hypot(dy,dz);retu
 function toque(){const U=bike.userData;if(!U.rab){const rx=U.pivo.rotation.x,rz=U.tomba.rotation.z,cy=U.corpo.position.y,cx=U.corpo.rotation.x;U.pivo.rotation.x=U.tomba.rotation.z=U.corpo.position.y=U.corpo.rotation.x=0;
 U.rab=acha(U);const pl=new T.Mesh(box(.2,.14,.012),new T.MeshStandardMaterial({map:placaTex}));pl.position.set(0,U.rab.p.y-.12,U.rab.p.z-.1);pl.rotation.x=.6;const ha=new T.Mesh(box(.04,.025,.17),mat(0x111111));ha.position.set(0,.06,.05);pl.add(ha);U.corpo.add(pl);U.placa=pl;U.origemPlaca=pl.position.clone();
 // O primeiro canto a tocar o chão define o limite do grau.
+// Folga para equilibrar a 69° mesmo nas motos de rabeta longa.
+const angMin=76*Math.PI/180;
 pl.updateMatrix();
+for(const y of [-.07,.07])for(const z of [-.006,.006]){
+ const c=V3(0,y,z).applyMatrix4(pl.matrix);
+ const altura=U.fit.r+(c.y-U.fit.r)*Math.cos(angMin)+(c.z-U.fit.zr)*Math.sin(angMin);
+ if(altura<0){pl.position.z-=altura/Math.sin(angMin);pl.updateMatrix()}
+}
+U.origemPlaca.copy(pl.position);
 U.tp={g:Infinity};
 for(const y of [-.07,.07])for(const z of [-.006,.006]){
  const p=V3(0,y,z).applyMatrix4(pl.matrix),g=angulo(U,p.y,p.z);
