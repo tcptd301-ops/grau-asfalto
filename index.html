@@ -422,7 +422,13 @@ if(montado){const v0=P.v,h0=P.h,g0=P.g,gv0=gv;
 let dv=A&&!emb?b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv-(B?8:0))*dt;esterco+=(vira-esterco)*Math.min(1,dt*(vira?4:12));P.v=Math.max(0,P.v);
 P.h+=esterco*dt*Math.min(1,P.v/6)*(2.4/(1+P.v/40))*(P.g>.3?.55:1);
 // grau: a rabeta apoia no chão; só cai se balançar demais pros lados
-gv+=((!l&&!queda&&tombo<=0&&K.G&&P.v>3?6.5:0)-1.7*Math.max(.45,Math.cos(P.g*1.25))-(P.v<3?4:0)-(B?4:0))*dt;gv*=1-dt*2.2;P.g+=gv*dt;if(P.g<=0){P.g=0;gv=Math.max(0,gv)}
+const puxando=!l&&!queda&&tombo<=0&&K.G&&P.v>3;
+const gravidade=1.7*Math.max(.45,Math.cos(P.g*1.25));
+// Ao soltar o grau, reduz o impulso residual e acelera o retorno da frente.
+if(!puxando&&gv>0)gv*=Math.exp(-14*dt);
+gv+=((puxando?6.5:0)-gravidade-(!puxando&&P.g>0?5.8:0)-(P.v<3?4:0)-(B?4:0))*dt;
+gv*=1-dt*2.2;P.g+=gv*dt;
+if(P.g<=0){P.g=0;gv=Math.max(0,gv)}
 const tq=toque(),lim2=tq.g;if(P.g>=lim2){P.g=lim2;if(gv>0)gv=-gv*.1}
 const antes=raspando;raspando=tombo<=0&&P.g>lim2-.035&&P.v>.5;
 if(raspando){P.v=Math.max(0,P.v-1.5*dt);if(!antes&&livreT>.25){bip(110,.12)}livreT=0}else livreT+=dt;
@@ -816,7 +822,7 @@ function rua(p,x,z,dt){
 const avisoPM=document.createElement('div');
 avisoPM.style.cssText='position:fixed;top:19%;left:50%;transform:translateX(-50%);background:#101929ec;border-left:4px solid #ff4559;padding:7px 12px;border-radius:6px;color:white;font:700 12px system-ui;white-space:nowrap;pointer-events:none';
 avisoPM.hidden=true;$('jogo').append(avisoPM);
-let patrulha=null,busca=null,contato190=0;
+let patrulha=null,busca=null,contato190=0,esperaRocam=0;
 function livre(a,b,r=0){
  const dx=b.x-a.x,dz=b.z-a.z,n=Math.ceil(Math.hypot(dx,dz)/.36);
  for(let i=1;i<=n;i++)if(bate(a.x+dx*i/n,a.z+dz*i/n,r))return false;
@@ -829,7 +835,7 @@ function denunciar(vitima){
   if(p===vitima||p.semCelular||p.ligacao||p.recuperando||pos.distanceToSquared(local)>100||!livre(pos,local))continue;
   p.ligacao={t:0,h:p.raiz.rotation.y,olha:Math.atan2(local.x-pos.x,local.z-pos.z),antes:acao(p.tempo%32,p.baixo)};
   p.raiz.visible=true;p.corpo.geometry=pele.todo.geometry;
-  if(!contato190)contato190=2.35;
+  if(!contato190&&!esperaRocam)contato190=2.35;
  }
 }
 function telefonar(p,dt){
@@ -1284,7 +1290,14 @@ function perseguir(dt){
  }
  if(contato190>0){
   avisoPM.hidden=false;avisoPM.textContent='190   •   Testemunha ligando';
-  contato190=Math.max(0,contato190-dt);if(!contato190)acionar();
+  contato190=Math.max(0,contato190-dt);
+  if(!contato190){
+   esperaRocam=10+5*Math.random();
+   avisoPM.textContent='190   •   ROCAM a caminho';
+  }
+ }else if(esperaRocam>0){
+  esperaRocam=Math.max(0,esperaRocam-dt);
+  if(!esperaRocam)acionar();
  }
  if(!busca)return;
  const q=busca,eu=montado?P:H,{g,pneus,luzes}=patrulha;
