@@ -42,9 +42,9 @@ const BMW={"c":{"p":"w0SAvhUZdD/NdM4+w0SAvhUZdD/NdM4+w0SAvhUZdD/NdM4+cMmAvvzDcT/
 </script>
 <script>
 const $=id=>document.getElementById(id),T=THREE;
-// nome, tipo, cilindros, giro máx, km/h, arrancada, preço, cor
-const M=[['Honda CG 160 (inicial)','street',1,9500,125,6,0,0xc8102e],['Yamaha Fazer 250','street',1,9500,140,7,3000,0x1447c0],['Honda XRE 300','trail',1,9000,140,7,5000,0xd01818],['Yamaha MT-03','naked',2,12500,170,9,8000,0x2b2f38],['Kawasaki Ninja 400','sport',2,12000,190,10,12000,0x3ab526],['Harley-Davidson Iron 883','custom',2,6000,170,8,15000,0x111111],['Yamaha MT-07','naked',2,10500,210,11,18000,0x0b3d91],['BMW R 1250 GS','trail',2,9000,220,11,25000,0xdddddd],['Honda Hornet 600','naked',4,13500,235,12,28000,0xf2b705],['Kawasaki Z900','naked',4,11000,245,13,35000,0x2a8a1c],['Suzuki Hayabusa','sport',4,11000,299,15,50000,0x8a94a6],['BMW S 1000 RR','sport',4,14500,303,16,60000,0xf5f5f5],['Yamaha R1','sport',4,14500,299,16,65000,0x1138a8],['Ducati Panigale V4','sport',4,15000,305,17,80000,0xc40000]];
-const id18=M.push(['Adventure 18','trail',2,9500,200,11,25000,0x303030])-1;
+// nome, tipo, cilindros, giro máx, km/h, arrancada, preço, cor, cilindrada opcional
+const M=[['Honda CG 160 (inicial)','street',1,9500,125,6,0,0xc8102e],['Yamaha Fazer 250','street',1,9500,140,7,3000,0x1447c0],['Honda XRE 300','trail',1,9000,140,7,5000,0xd01818],['Yamaha MT-03','naked',2,12500,170,9,8000,0x2b2f38],['Kawasaki Ninja 400','sport',2,12000,190,10,12000,0x3ab526],['Harley-Davidson Iron 883','custom',2,6000,170,8,15000,0x111111],['Yamaha MT-07','naked',2,10500,210,11,18000,0x0b3d91],['BMW R 1250 GS','trail',2,9000,220,11,25000,0xdddddd],['Honda Hornet 600','naked',4,13500,235,12,28000,0xf2b705],['Kawasaki Z900','naked',4,11000,245,13,35000,0x2a8a1c],['Suzuki Hayabusa','sport',4,11000,299,15,50000,0x8a94a6],['BMW S 1000 RR','sport',4,14500,322,16,60000,0xf5f5f5],['Yamaha R1','sport',4,14500,299,16,65000,0x1138a8],['Ducati Panigale V4','sport',4,15000,305,17,80000,0xc40000]];
+const id18=M.push(['KTM 1290','trail',2,9500,290,16,25000,0x303030,1290])-1;
 // contato, mensagem, tipo, meta, prêmio, moto liberada
 const MS=[['Mãe','Filho, busca o pão na padaria? Segue o ponto amarelo.','ir',1,1500,1],['Zé da Pizza','Entrega 3 pizzas antes de esfriar! 100 segundos.','ir',3,4000,3],['Lek do Grau','Quero ver: 150 metros no grau.','grau',150,6000,6],['Bia','Duvido você passar de 160 km/h.','vel',160,8000,8],['Chefe','5 entregas em 160 segundos. Valendo aumento!','ir',5,15000,11]];
 let S={din:1000,tem:[0],m:0,feitas:[],ext:['Bônus de boas-vindas +R$ 1000'],mc:0,mg:0};
@@ -280,9 +280,10 @@ x.fillStyle='#05080d';x.fillRect(0,0,256,140);
 for(let i=0;i<24;i++){x.fillStyle=i/24<r?(i>19?'#ff2a1a':'#19c3ff'):'#1b2430';x.fillRect(8+i*10,10,8,22+i*.5)}
 x.fillStyle='#fff';x.textAlign='center';x.font='bold 66px sans-serif';x.fillText(v,92,106);x.font='bold 18px sans-serif';x.fillText('km/h',92,128);
 x.fillStyle='#ffcc00';x.font='bold 54px sans-serif';x.fillText(P.mar,206,100);x.fillStyle='#9fb';x.font='16px sans-serif';x.fillText((P.rpm|0)+' rpm',202,128);tx.needsUpdate=true}}
-// Adventure 18 • escala uniforme de 2,20 m por unidade do arquivo.
-const ajuste18={G:[.393,1.018,.424],eixo:[1,0,-.15],raio:.023,
- quadril:[0,.934,-.19],pe:[.194,.342,-.09],lean:.31,r:.326,zr:-.6754};
+// KTM 1290: mesma escala para malha, eixos e pontos de contato.
+const escala18=1.12, ponto18=(...v)=>v.map(x=>x*escala18);
+const ajuste18={G:ponto18(.393,1.018,.424),eixo:[1,0,-.15],raio:.023*escala18,
+ quadril:ponto18(0,.934,-.19),pe:ponto18(.194,.342,-.09),lean:.36,r:.326*escala18,zr:-.6754*escala18};
 let pecas18;
 function moto18(){
  if(!pecas18){
@@ -300,15 +301,15 @@ function moto18(){
     geo.setAttribute(nome,new T.InterleavedBufferAttribute(data,n,offset));
    geo.setIndex(new T.BufferAttribute(bin(i,Uint16Array),1));
    const obj=new T.Mesh(geo,pintura);
-   obj.scale.setScalar(2.2);
-   if(k<2)obj.position.set(0,k?-.314:-.3344,k?-.7612:.6754);
+   obj.scale.setScalar(2.2*escala18);
+   if(k<2)obj.position.set(0,k?-.314:-.3344,k?-.7612:.6754).multiplyScalar(escala18);
    return obj;
   });
  }
  rodas=pecas18.slice(0,2).map((obj,k)=>{
   const w=new T.Group();
-  w.userData.r=k?.314:ajuste18.r;
-  w.position.set(0,w.userData.r,k?.7612:ajuste18.zr);
+  w.userData.r=k?.314*escala18:ajuste18.r;
+  w.position.set(0,w.userData.r,k?.7612*escala18:ajuste18.zr);
   w.add(obj.clone());return w;
  });
  manopla=new T.Group();ponteiro=new T.Group();
@@ -445,7 +446,7 @@ const appMolejo=()=>[['c','💃 Molejo pilotando',NOMES,S.mc],['g','🏍 Molejo 
 function poeMolejo(v){const g=v[0]==='g',n=+v[1];S[g?'mg':'mc']=n;save();$('cel').hidden=true;fala(n?`${g?'Molejo no grau':'Molejo'} ${n}: ${NOMES[n]}`:`${g?'Molejo no grau':'Molejo'} desligado`)}
 // menu
 const TESTE=true; // todas as motos liberadas; troque para false pra voltar ao normal
-function garagem(){const b=M[vis],tem=TESTE||S.tem.includes(vis);$('din').textContent='R$ '+S.din;$('nome').textContent=b[0];$('info').textContent=`${b[2]} cilindro(s) · ${b[4]} km/h · ${vis+1}/${M.length}`;$('v').style.width=b[4]/3.05+'%';$('a').style.width=b[5]*5.8+'%';$('go').textContent=tem?'JOGAR':'R$ '+b[6];troca(vis)}
+function garagem(){const b=M[vis],tem=TESTE||S.tem.includes(vis);$('din').textContent='R$ '+S.din;$('nome').textContent=b[0];$('info').textContent=`${b[8]?b[8]+' cc · ':''}${b[2]} cilindro(s) · ${b[4]} km/h · ${vis+1}/${M.length}`;$('v').style.width=b[4]/3.22+'%';$('a').style.width=b[5]*5.8+'%';$('go').textContent=tem?'JOGAR':'R$ '+b[6];troca(vis)}
 $('ant').onclick=()=>{vis=(vis+M.length-1)%M.length;garagem()};$('prox').onclick=()=>{vis=(vis+1)%M.length;garagem()};
 $('go').onclick=()=>{const b=M[vis];if(!TESTE&&!S.tem.includes(vis)){if(S.din<b[6]){$('go').textContent='Falta grana: faça missões';return}S.din-=b[6];S.tem.push(vis);S.ext.unshift(`Compra ${b[0]} -R$ ${b[6]}`);save();garagem();return}
 S.m=vis;save();som();nRasp=0;semPlaca=false;tombo=lat=latv=0;raspando=false;garagem();jogando=true;P.v=P.g=gv=0;queda=false;if(montado){montado=false}H.x=P.x+2;H.z=P.z;H.v=0;H.h=P.h;$('dir').classList.remove('moto');for(const k in K)K[k]=0;$('bE').textContent='🏍 Subir';$('bA').textContent='ANDAR';$('bB').textContent='VOLTAR';$('bG').textContent='CORRER';$('menu').hidden=true;$('jogo').hidden=false;P.mar=1;P.preso=false;aplica();fala('Abra o 📱: missões e 💃 Molejo')};
@@ -457,7 +458,10 @@ let equilibrioGrau=null; // null até o primeiro cruzamento de 66° da manobra
 function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda)&&!(embT>.12),B=!l&&K.B,vira=l?0:(K.L?1:0)-(K.R?1:0);const lim=max*P.mar/6;
 if(montado){const v0=P.v,h0=P.h,g0=P.g,gv0=gv;
 // motor com arrasto do ar, freio motor e freio
-let dv=A&&!emb?b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv-(B?8:0))*dt;esterco+=(vira-esterco)*Math.min(1,dt*(vira?4:12));P.v=Math.max(0,P.v);
+let dv=A&&!emb?b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv-(B?8:0))*dt;
+// Fecha a diferença residual do arrasto no limite da sexta marcha.
+if((S.m===id18||usaBMW(S.m))&&A&&!B&&!emb&&(!man||P.mar===6)&&P.v>=max-.1)P.v=max;
+esterco+=(vira-esterco)*Math.min(1,dt*(vira?4:12));P.v=Math.max(0,P.v);
 P.h+=esterco*dt*Math.min(1,P.v/6)*(2.4/(1+P.v/40))*(P.g>.3?.55:1);
 // grau: a rabeta apoia no chão; só cai se balançar demais pros lados
 if(g0===0)equilibrioGrau=null;
@@ -1858,7 +1862,7 @@ const rd=()=>Math.random()-.5;
 // rabeta e placa: acha o ponto mais baixo da traseira de cada moto
 const placaTex=tex(256,(g,w)=>{g.fillStyle='#fff';g.fillRect(0,0,w,w);g.fillStyle='#039';g.fillRect(0,0,w,60);g.fillStyle='#fff';g.font='bold 34px Arial';g.fillText('BRASIL',60,42);g.fillStyle='#111';g.font='bold 62px Arial';g.fillText('GRU2A26',4,170)});
 function acha(U){bike.updateMatrixWorld(true);const inv=bike.matrixWorld.clone().invert(),v=new T.Vector3();let p=null;
-U.corpo.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;for(let k=o;k&&k!==U.corpo;k=k.parent)if(k===heroi)return;const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);if(v.y>.74&&v.z<U.fit.zr+.3&&(!p||v.z<p.z))p=v.clone()}});
+U.corpo.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;for(let k=o;k&&k!==U.corpo;k=k.parent)if(k===heroi)return;const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);if(v.y>.74*(U.fit===ajuste18?escala18:1)&&v.z<U.fit.zr+.3&&(!p||v.z<p.z))p=v.clone()}});
 p=p||V3(0,.85,U.fit.zr-.25);p.x=0;return{g:angulo(U,p.y,p.z),p}}
 function angulo(U,y,z){const dy=y-U.fit.r,dz=z-U.fit.zr,h=Math.hypot(dy,dz);return Math.min(1.8,Math.atan2(dy,-dz)+Math.asin(Math.min(1,U.fit.r/h)))}
 function toque(){const U=bike.userData;if(!U.rab){const rx=U.pivo.rotation.x,rz=U.tomba.rotation.z,cy=U.corpo.position.y,cx=U.corpo.rotation.x;U.pivo.rotation.x=U.tomba.rotation.z=U.corpo.position.y=U.corpo.rotation.x=0;
