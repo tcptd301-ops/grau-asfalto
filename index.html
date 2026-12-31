@@ -582,7 +582,7 @@ $('bP').onclick=()=>celular('zap');$('bC').onclick=()=>{camP=(camP+1)%4;yaw=0;pi
 const mm=$('mm').getContext('2d');
 const inicioEquilibrio=69*Math.PI/180;
 
-function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda&&P.g<inicioEquilibrio)&&!(embT>.12),B=!l&&K.B,vira=l?0:entradaDirecao();const lim=max*P.mar/6,forca=montado&&K.G&&!K.A ? .35 : 1;
+function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda)&&!(embT>.12),B=!l&&K.B,vira=l?0:entradaDirecao();const lim=max*P.mar/6,forca=montado&&K.G&&!K.A ? .35 : 1;
 if(montado){const v0=P.v,h0=P.h,g0=P.g,gv0=gv;
 // motor com arrasto do ar, freio motor e freio
 let dv=A&&!emb?forca*b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv-(B?8:0))*dt;
@@ -598,13 +598,14 @@ P.h+=esterco*dt*Math.min(1,P.v/6)*(2.25/(1+(P.v/21)**1.5))*(1-.52*Math.min(1,P.g
 
 const tq=toque(),lim2=tq.g;
 if((B||tombo>0)&&g0>0){queda=true}
-const puxando=!l&&!queda&&!B&&tombo<=0&&(K.G||K.A&&g0>.15)&&P.v>=5/3.6;
+const puxando=!l&&!queda&&!B&&tombo<=0&&(K.G||K.A&&g0>0)&&P.v>=5/3.6;
 if(g0>=inicioEquilibrio&&!queda&&!B&&tombo<=0){
 
- const alvo=K.A&&A&&!emb?lim2:inicioEquilibrio;
+ const alvo=A&&!emb?lim2:inicioEquilibrio;
  const passoG=(alvo>g0?.52:1.05)*dt;
  P.g=g0+Math.max(-passoG,Math.min(passoG,alvo-g0));gv=0;
 }else{
+if(puxando&&g0>0&&gv<0)gv=0;
 const gravidade=1.7*Math.max(.45,Math.cos(P.g*1.25));
 // Ao soltar o grau, reduz o impulso residual e acelera o retorno da frente.
 if(!puxando&&gv>0)gv*=Math.exp(-14*dt);
