@@ -608,7 +608,7 @@ function aproximar(dt){
 
 function iniciarTransicao(){
  heroi.updateWorldMatrix(true,true);
- transicaoMoto={subindo:!montado,pes:PERNA.map(v=>ossos[v[2]].getWorldPosition(V3(0,0,0))),t:0,camera:estadoCamera(),pos:ossos[HIPS].getWorldPosition(V3(0,0,0)),
+ transicaoMoto={maos:BRACO.map(v=>ossos[v[2]].getWorldPosition(V3(0,0,0))),subindo:!montado,pes:PERNA.map(v=>ossos[v[2]].getWorldPosition(V3(0,0,0))),t:0,camera:estadoCamera(),pos:ossos[HIPS].getWorldPosition(V3(0,0,0)),
   rot:ossos.map((o,i)=>i===HIPS?o.getWorldQuaternion(new T.Quaternion()):o.quaternion.clone())};
 }
 function animarTransicao(dt){
@@ -618,6 +618,7 @@ function animarTransicao(dt){
  const t=a.t/.65,k=t*t*(3-2*t),arco=Math.sin(Math.PI*k);
  heroi.updateWorldMatrix(true,false);
  const pos=heroi.worldToLocal(a.pos.clone());
+ const chaoPes=a.subindo?null:PERNA.map(v=>noModelo(v[2]).p);
  ossos[HIPS].position.lerp(pos,1-k);
  ossos[HIPS].position.y+=.16*arco/ALT;
  const inv=heroi.getWorldQuaternion(new T.Quaternion()).invert();
@@ -650,12 +651,35 @@ function animarTransicao(dt){
   });
   return;
  }
- ossos[16].rotation.z-=1.15*arco;
- ossos[16].rotation.x-=.42*arco;
- ossos[17].rotation.x+=.65*arco;
- ossos[SPINE].rotation.x+=.19*arco;
+ // Descida: apoio no guidão, perna direita sobre o banco e transferência de peso.
+ const fase=(ini,fim)=>{const u=T.MathUtils.clamp((t-ini)/(fim-ini),0,1);return u*u*(3-2*u)};
+ const peso=fase(.12,.87);
+ ossos[HIPS].position.x=pos.x*(1-peso);
+ ossos[HIPS].position.y+=.09*arco/ALT;
+ ossos[SPINE].rotation.x+=.24*arco;
+ BRACO.forEach(([om,co,mao],i)=>{
+  const deixa=fase(i?.22:.51,i?.81:.96);
+  const p=heroi.worldToLocal(a.maos[i].clone()).lerp(noModelo(mao).p,deixa);
+  if(deixa<1)ik(om,co,mao,p,V3(i?-.8:.8,-.6,-.35),V3(0,0,-1));
+ });
+ PERNA.forEach(([c,q,pe],i)=>{
+  const u=i?fase(.035,.78):fase(.61,.98),onda=Math.sin(Math.PI*u);
+  const p=heroi.worldToLocal(a.pes[i].clone()).lerp(chaoPes[i],u);
+  if(i){
+   p.y+=1.13*onda/ALT;
+   p.z-=.52*onda/ALT;
+   p.x-=.115*onda/ALT;
+  }else p.y+=.09*onda/ALT;
+  if(u<1){
+   ik(c,q,pe,p,V3((i?-1:1)*(.3+1.25*onda),.25-.32*onda,1-.64*onda),V3(0,0,1));
+   poe(pe,QX(.12*(1-u)+.31*onda));
+  }
+ });
 }
-function sobe(pronto=false){if(cenaRoubo||aproximacao||transicaoMoto)return;if(!montado){if(Math.hypot(H.x-P.x,H.z-P.z)>4){fala('Chegue perto da moto');return}if(pronto!==true){irParaEsquerda();return}iniciarTransicao();montado=true;som()}else{if(P.v>2){fala('Pare a moto pra descer');return}if(P.g>.05){fala('Abaixe a frente da moto');return}iniciarTransicao();montado=false;P.g=gv=P.v=0;H.h=P.h;H.x=P.x+Math.cos(P.h)*1.2;H.z=P.z-Math.sin(P.h)*1.2;if(bate(H.x,H.z,.3)){H.x=P.x;H.z=P.z}}
+function sobe(pronto=false){if(cenaRoubo||aproximacao||transicaoMoto)return;if(!montado){if(Math.hypot(H.x-P.x,H.z-P.z)>4){fala('Chegue perto da moto');return}if(pronto!==true){irParaEsquerda();return}iniciarTransicao();montado=true;som()}else{if(P.v>2){fala('Pare a moto pra descer');return}if(P.g>.05){fala('Abaixe a frente da moto');return}const c=Math.cos(P.h),sn=Math.sin(P.h),z=bike.userData.fit.quadril[2];
+const destino=[.72,.58,.88].map(x=>[P.x+c*x+sn*z,P.z-sn*x+c*z]).find(([x,z])=>!bate(x,z,.28));
+if(!destino){fala('Deixe espaço à esquerda para descer');return}
+iniciarTransicao();montado=false;P.g=gv=P.v=P.re=P.reb=H.v=0;H.h=P.h;[H.x,H.z]=destino;}
 P.mar=1;P.preso=false;setTimeout(aplica);$('bE').textContent=montado?'🚶 Descer':'🏍 Subir';$('bA').textContent=montado?'ACELERA':'ANDAR';$('bB').textContent=montado?'FREIO':'VOLTAR';$('bG').textContent=montado?'GRAU':'CORRER';$('dir').classList.toggle('moto',montado);K.K=0}
 onkeydown=e=>{if(e.code==='KeyE'&&jogando&&!e.repeat)sobe();if(e.code==='KeyC'&&jogando)$('bC').onclick();if(teclas[e.code]){K[teclas[e.code]]=1;e.preventDefault()}};onkeyup=e=>{if(teclas[e.code])K[teclas[e.code]]=0};
 // missões
@@ -1939,7 +1963,7 @@ return {atualizar,marcarRadar,animarJogador};
 })();
 
 function loop(t){const dt=Math.min(.05,(t-ant)/1000||0);ant=t;
-if(aproximacao)aproximar(dt);else if(jogando&&!cenaRoubo&&!transicaoMoto?.subindo)passo(dt);ronco(jogando&&montado);
+if(aproximacao)aproximar(dt);else if(jogando&&!cenaRoubo&&!transicaoMoto)passo(dt);ronco(jogando&&montado);
 const eu=montado?P:H;mundo(camP===3?livre.x:eu.x,camP===3?livre.z:eu.z,vivos.size<10?49:1);
 bike.position.set(P.x,0,P.z);bike.rotation.set(0,P.h,0);
 const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(sentado0?(P.g>.12?S.mg:S.mc):0,dt);
