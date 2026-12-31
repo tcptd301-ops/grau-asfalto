@@ -23,15 +23,24 @@ h1{margin:0;font:italic 900 34px Impact,"Arial Black",sans-serif;color:#ffb300;t
 #roubar{position:fixed;bottom:24%;left:50%;transform:translateX(-50%);z-index:18;pointer-events:auto;align-items:center;gap:9px;padding:11px 17px;color:#fff;font:700 14px system-ui;background:linear-gradient(120deg,#252737,#10121c);border:1px solid #ffaa48;border-radius:24px;box-shadow:0 4px 18px #0007;white-space:nowrap}
 #roubar:not([hidden]){display:flex}#roubar:active{transform:translateX(-50%) scale(.96)}
 #roubar kbd{color:#ffd68b;border:1px solid #ffffff40;padding:1px 5px;border-radius:5px}@media(pointer:coarse){#roubar kbd{display:none}}
+@media(max-height:520px) and (orientation:landscape){
+ #extra{grid-template-columns:repeat(4,auto);gap:4px;right:120px}
+ #extra button{font-size:11px;padding:6px 7px;min-height:32px}
+}
+#esq{pointer-events:auto;touch-action:none;align-items:center;height:78px;width:162px;gap:0}
+#esq button{width:50%;height:46px;border:0;font-size:15px;background:#0e1524a8}
+#esq #bL{border-radius:30px 0 0 30px;text-align:left;padding-left:10px}
+#esq #bR{border-radius:0 30px 30px 0;text-align:right;padding-right:10px}
+#esq::after{content:"";position:absolute;left:calc(50% - 18px);width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0006;pointer-events:none;transform:translateX(var(--virar,0px))}
 </style></head><body>
 <div id="jogo" hidden><button hidden id="roubar"><svg width="16" height="21" viewBox="0 0 16 22" fill="none" stroke="#ffba55" stroke-width="2"><rect x="2" y="1" width="12" height="20" rx="3"/><path d="M6 17h4"/></svg>Roubar celular <kbd>R</kbd></button><div class="hud" id="top"></div><canvas id="mm" width="110" height="110"></canvas>
 <div class="hud" id="extra"><button id="bP">📱 Celular</button><button id="bM">🏠 Garagem</button><button id="bC">📷 Seguir</button><button id="bE">🏍 Subir</button></div>
-<div class="hud" id="esq"><button id="bL">◀</button><button id="bR">▶</button></div>
+<div class="hud" id="esq"><button id="bL">◀︎</button><button id="bR">▶︎</button></div>
 <div class="hud" id="dir"><button id="bG">GRAU</button><button id="bK">✂️ CORTE</button><button id="bB">FREIO</button><button id="bA">ACELERA</button></div></div>
 <div id="menu"><div style="text-align:center"><h1>GRAU &amp; ASFALTO</h1><b id="din"></b></div>
 <div style="display:flex;flex-direction:column;align-items:center;gap:8px"><h2 id="nome" style="margin:0"></h2><div id="info"></div>
 <div class="linha">Velocidade <div class="barra"><i id="v"></i></div></div><div class="linha">Arrancada <div class="barra"><i id="a"></i></div></div>
-<div class="linha"><button id="ant">◀</button><button id="go"></button><button id="prox">▶</button></div></div></div>
+<div class="linha"><button id="ant">◀︎</button><button id="go"></button><button id="prox">▶︎</button></div></div></div>
 <div id="cel" hidden></div>
 <script src="adv18.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -238,7 +247,7 @@ let gestoT=0,gestoE=0,vAnt=0,aceF=0,marV=1,embT=0;
 const mola={f:[0,0],hx:[0,0],hz:[0,0],o:[0,0],o2:[0,0],a:[0,0],l:[0,0],y:[0,0],c:[0,0],b:[0,0],d:[0,0]};let molaT=0,molaLado=0,molaEnv=0;
 function corpoSolto(nivel,dt){const intensidade=intensidadeMolejo[nivel]??0;if(!dt)dt=.016;const h=Math.min(dt,.033);
 // Distribui a mudança de direção entre ombros, braços e quadril.
-const alvoLateral=montado?((K.L?1:0)-(K.R?1:0))*Math.max(0,Math.min(1,(P.v*3.6-6)/6)):0;
+const alvoLateral=montado?entradaDirecao()*Math.max(0,Math.min(1,(P.v*3.6-6)/6)):0;
 const delta=(alvoLateral-molaLado)*(1-Math.exp(-20*dt));
 molaLado+=delta;
 const lado=molaLado;
@@ -388,17 +397,23 @@ tubo([0,.95,.45],[0,.45,.2],.05,preto);tubo([0,.85,.4],[0,.75,-.55],.05,preto);
 mesh(box(.3,.3,.42),mat(0x55585e,{metalness:.8,roughness:.4}),0,.46,.05,g);
 for(let k=0;k<5;k++)mesh(box(.36,.018,.3),cromo,0,.38+k*.055,.1,g);
 oval(.38,.3,.62,pin,0,.89,.18);mesh(box(.27,.09,.62),preto,0,.8,-.33,g);oval(.24,.17,.5,pin,0,.83,-.66);mesh(box(.12,.07,.04),mat(0xff2020,{emissive:0xaa0000}),0,.83,-.91,g);
+const inicioBarra=g.children.length;
 tubo([-.33,1.08,.4],[.33,1.08,.4],.022,preto);for(const x of[-.27,.27]){tubo([x,1.08,.4],[x*1.12,1.23,.45],.01,preto);oval(.11,.07,.05,preto,x*1.12,1.24,.45)}
 manopla=new T.Group();manopla.position.set(-.28,1.08,.4);g.add(manopla);mesh(new T.CylinderGeometry(.033,.033,.11,12),preto,0,0,0,manopla).rotation.z=Math.PI/2;mesh(box(.1,.012,.012),mat(0xff3d00),0,.033,0,manopla);
 contagiros(g,1.15,.47,1);
 tubo([0,.95,.45],[0,1.14,.48],.018,preto);
 mesh(new T.CylinderGeometry(.033,.033,.11,12),preto,.28,1.08,.4,g).rotation.z=Math.PI/2;
+const barra=g.children.slice(inicioBarra);
 for(const x of[-1,1])tubo([x*.1,.4,0],[x*.27,.31,.02],.025,cromo);
 oval(.22,.2,.16,mat(0xffffee,{emissive:0xffffaa}),0,.95,.57);oval(.2,.07,.5,pin,0,rt*2+.04,zf);
 if(tipo==='sport'){oval(.46,.55,.6,pin,0,.75,.42);oval(.4,.32,.6,pin,0,.45,.1);oval(.28,.22,.1,mat(0x223344,{transparent:true,opacity:.6}),0,1.11,.52)}
 if(tipo==='trail'){oval(.16,.1,.5,pin,0,1,.72);mesh(box(.36,.28,.3),preto,0,.9,-.75,g)}
 for(const x of cil===4||cil===2&&tipo!=='naked'?[-.2,.2]:[.2]){tubo([x*.6,.35,.3],[x,.3,-.3],.035,cromo);tubo([x,.3,-.3],[x,.48,-.92],.065,cromo)}
-rodas.forEach(w=>w.userData.r=rt);return monta(ajuste(tipo),rodas,g.children.filter(o=>!rodas.includes(o)))}
+rodas.forEach(w=>w.userData.r=rt);const motoBase=monta(ajuste(tipo),rodas,g.children.filter(o=>!rodas.includes(o)));
+const mesa=motoBase.userData.mesa=new T.Group();
+mesa.position.set(0,1.04,.46);motoBase.userData.corpo.add(mesa);
+for(const o of barra){o.position.sub(mesa.position);mesa.add(o)}
+return motoBase}
 let bike,vis=S.m;const P={x:0,z:0,h:0,v:0,inc:0,g:0,rpm:1200,mar:1};
 function troca(i){if(bike)sc.remove(bike);bike=moto(i);sc.add(bike)}
 // ronco: pulsos de explosão conforme cilindros e giro
@@ -448,7 +463,27 @@ function bip(f,d=.3){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain
 // controles
 const K={};let mapaT=0,tRasp=0,hudT=0,lat=0,latv=0,tombo=0,ladoT=1,raspando=false,livreT=9,nRasp=0,semPlaca=false,jogando=false,camP=0,montado=false,yaw=0,pit=.3,dist=1,arr=null,gv=0,recorde=0,metros=0,queda=false,esterco=0;const sus={y:0,v:0,p:0,pv:0};
 const H={x:2,z:0,h:0,v:0},livre=new T.Vector3(),CAMS=['Seguir','360°','1ª pessoa','Livre'];
-for(const k of'LRGBAK'){const b=$('b'+k),s=v=>e=>{e.preventDefault();K[k]=v};b.onpointerdown=s(1);b.onpointerup=b.onpointercancel=b.onpointerleave=s(0);b.oncontextmenu=e=>e.preventDefault()}
+for(const k of'GBAK'){const b=$('b'+k),s=v=>e=>{e.preventDefault();K[k]=v};b.onpointerdown=s(1);b.onpointerup=b.onpointercancel=b.onpointerleave=s(0);b.oncontextmenu=e=>e.preventDefault()}
+// Direção proporcional com retorno ao centro e suporte a multitoque.
+const trilho=$('esq');
+let dedoDirecao=null;
+function moverDirecao(e){
+ if(e.pointerId!==dedoDirecao)return;
+ const r=trilho.getBoundingClientRect(),x=(r.left+r.width/2-e.clientX)/(r.width*.37);
+ K.eixo=Math.sign(x)*T.MathUtils.clamp((Math.abs(x)-.06)/.94,0,1);
+}
+function centrar(e){
+ if(e&&e.pointerId!==dedoDirecao)return;
+ dedoDirecao=null;K.eixo=0;
+}
+trilho.onpointerdown=e=>{
+ if(dedoDirecao!==null)return;
+ e.preventDefault();dedoDirecao=e.pointerId;trilho.setPointerCapture(e.pointerId);moverDirecao(e)
+};
+trilho.onpointermove=moverDirecao;
+trilho.onpointerup=trilho.onpointercancel=trilho.onlostpointercapture=centrar;
+window.addEventListener('blur',()=>centrar());
+const entradaDirecao=()=>((K.L?1:0)-(K.R?1:0))||K.eixo||0;
 const teclas={KeyW:'A',KeyA:'L',KeyS:'B',KeyD:'R',ArrowLeft:'L',ArrowRight:'R',ArrowUp:'A',ArrowDown:'B',Space:'G',KeyF:'K'};
 const cv=R.domElement;cv.style.touchAction='none';
 cv.oncontextmenu=e=>e.preventDefault();document.addEventListener('contextmenu',e=>e.preventDefault());
@@ -510,49 +545,63 @@ const TESTE=true; // todas as motos liberadas; troque para false pra voltar ao n
 function garagem(){const b=M[vis],tem=TESTE||S.tem.includes(vis);$('din').textContent='R$ '+S.din;$('nome').textContent=b[0];$('info').textContent=`${b[8]?b[8]+' cc · ':''}${b[2]} cilindro(s) · ${b[4]} km/h · ${vis+1}/${M.length}`;$('v').style.width=b[4]/3.22+'%';$('a').style.width=b[5]*5.8+'%';$('go').textContent=tem?'JOGAR':'R$ '+b[6];troca(vis)}
 $('ant').onclick=()=>{vis=(vis+M.length-1)%M.length;garagem()};$('prox').onclick=()=>{vis=(vis+1)%M.length;garagem()};
 $('go').onclick=()=>{const b=M[vis];if(!TESTE&&!S.tem.includes(vis)){if(S.din<b[6]){$('go').textContent='Falta grana: faça missões';return}S.din-=b[6];S.tem.push(vis);S.ext.unshift(`Compra ${b[0]} -R$ ${b[6]}`);save();garagem();return}
-S.m=vis;save();som();nRasp=0;semPlaca=false;tombo=lat=latv=0;raspando=false;garagem();jogando=true;P.v=P.g=gv=0;queda=false;if(montado){montado=false}H.x=P.x+2;H.z=P.z;H.v=0;H.h=P.h;$('dir').classList.remove('moto');for(const k in K)K[k]=0;$('bE').textContent='🏍 Subir';$('bA').textContent='ANDAR';$('bB').textContent='VOLTAR';$('bG').textContent='CORRER';$('menu').hidden=true;$('jogo').hidden=false;P.mar=1;P.preso=false;aplica();fala('Abra o 📱: missões e 💃 Molejo')};
+S.m=vis;save();som();tRasp=nRasp=0;semPlaca=false;tombo=lat=latv=0;raspando=false;garagem();jogando=true;P.v=P.g=gv=0;queda=false;if(montado){montado=false}H.x=P.x+2;H.z=P.z;H.v=0;H.h=P.h;$('dir').classList.remove('moto');for(const k in K)K[k]=0;$('bE').textContent='🏍 Subir';$('bA').textContent='ANDAR';$('bB').textContent='VOLTAR';$('bG').textContent='CORRER';$('menu').hidden=true;$('jogo').hidden=false;P.mar=1;P.preso=false;aplica();fala('Abra o 📱: missões e 💃 Molejo')};
 $('bM').onclick=()=>{jogando=false;P.g=gv=P.inc=acel=0;queda=false;mis=null;alvo.visible=false;$('jogo').hidden=true;$('menu').hidden=false;$('cel').hidden=true;vis=S.m;garagem()};
 $('bP').onclick=()=>celular('zap');$('bC').onclick=()=>{camP=(camP+1)%4;yaw=0;pit=camP===2?.5:.3;$('bC').textContent='📷 '+CAMS[camP];if(camP===3){livre.copy(cam.position);yaw=(montado?P.h:H.h);pit=.2}};$('bE').onclick=sobe;
 const mm=$('mm').getContext('2d');
-const inicioEquilibrio=66*Math.PI/180;
-let equilibrioGrau=null; // null até o primeiro cruzamento de 66° da manobra
-function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda)&&!(embT>.12),B=!l&&K.B,vira=l?0:(K.L?1:0)-(K.R?1:0);const lim=max*P.mar/6;
+const inicioEquilibrio=58*Math.PI/180;
+let equilibrioGrau=null;
+function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda)&&!(embT>.12),B=!l&&K.B,vira=l?0:entradaDirecao();const lim=max*P.mar/6,forca=montado&&K.G&&!K.A ? .35 : 1;
 if(montado){const v0=P.v,h0=P.h,g0=P.g,gv0=gv;
 // motor com arrasto do ar, freio motor e freio
-let dv=A&&!emb?b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv-(B?8:0))*dt;
+let dv=A&&!emb?forca*b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv-(B?8:0))*dt;
 // Fecha a diferença residual do arrasto no limite da sexta marcha.
 if((S.m===id18||usaBMW(S.m))&&A&&!B&&!emb&&(!man||P.mar===6)&&P.v>=max-.1)P.v=max;
-esterco+=(vira-esterco)*Math.min(1,dt*(vira?4:12));P.v=Math.max(0,P.v);
-P.h+=esterco*dt*Math.min(1,P.v/6)*(2.4/(1+P.v/40))*(P.g>.3?.55:1);
+// A frente acompanha o dedo antes de a moto concluir a inclinação.
+esterco+=(vira-esterco)*(1-Math.exp(-dt*(vira?10:15)));
+if(Math.abs(esterco)<.001&&!vira)esterco=0;
+trilho.style.setProperty('--virar',(-59*esterco).toFixed(1)+'px');
+P.v=Math.max(0,P.v);
+P.h+=esterco*dt*Math.min(1,P.v/6)*(2.25/(1+(P.v/21)**1.5))*(1-.52*Math.min(1,P.g/.95));
 // grau: a rabeta apoia no chão; só cai se balançar demais pros lados
-if(g0===0)equilibrioGrau=null;
+if(g0<inicioEquilibrio-.12)equilibrioGrau=null;
 const tq=toque(),lim2=tq.g;
 if(equilibrioGrau&&(B||tombo>0||P.v<=0)){
  equilibrioGrau=false;
  queda=true;
 }
-const puxando=!l&&!queda&&tombo<=0&&K.G&&P.v>3;
-if(equilibrioGrau&&!puxando){
+const puxando=!l&&!queda&&!B&&tombo<=0&&K.G&&P.v>3;
+if(equilibrioGrau&&!puxando&&K.A){
  // Amortece a subida e afasta a rabeta do piso ao soltar o grau.
- const alvo=Math.min(g0,Math.max(inicioEquilibrio,lim2-.075));
+ const alvo=Math.min(lim2-.105,inicioEquilibrio+.08);
  gv=(gv+80*(alvo-g0)*dt)*Math.exp(-15*dt);
- P.g=Math.max(inicioEquilibrio,g0+gv*dt);
+ P.g=Math.min(lim2,Math.max(0,g0+gv*dt));
 }else{
 const gravidade=1.7*Math.max(.45,Math.cos(P.g*1.25));
 // Ao soltar o grau, reduz o impulso residual e acelera o retorno da frente.
 if(!puxando&&gv>0)gv*=Math.exp(-14*dt);
-gv+=((puxando?7.3:0)-gravidade-(!puxando&&P.g>0?5.8:0)-(P.v<3?4:0)-(B?4:0))*dt;
+gv+=((puxando?9.2-2.5*Math.min(1,P.g/lim2):0)-gravidade-(!puxando&&P.g>0?5.8:0)-(P.v<3?4:0)-(B?4:0))*dt;
 gv*=1-dt*2.2;P.g+=gv*dt;
 if(P.g<=0){P.g=0;gv=Math.max(0,gv)}
 }
 if(P.g>=lim2){P.g=lim2;if(gv>0)gv=-gv*.1}
 if(equilibrioGrau===null&&P.g>=inicioEquilibrio){
- equilibrioGrau=Math.random()<.70&&!B;
+ equilibrioGrau=!B&&tombo<=0;
 }
 const antes=raspando;raspando=tombo<=0&&P.g>lim2-.035&&P.v>.5;
 if(raspando){P.v=Math.max(0,P.v-1.5*dt);if(!antes&&livreT>.25){bip(110,.12)}livreT=0}else livreT+=dt;
-if(raspando)tRasp+=dt;else if(livreT>.4||tombo>0)tRasp=0;if(tq.placa&&tRasp>=7&&tRasp-dt<7){nRasp++;if(nRasp>=3)cai();else fala(`Raspada de 7 s: ${nRasp}/3`)}if(tRasp>10){tombo=1.6;ladoT=Math.random()<.5?-1:1;tRasp=lat=latv=0;raspando=false;fala('💥 Caiu! Raspou tempo demais.');bip(60,.5)}
-if(P.g>.2&&tombo<=0){latv+=((l?0:(K.L?1:0)-(K.R?1:0))*2.8-lat*1.7-latv*1.4)*dt;lat+=latv*dt;if(Math.abs(lat)>1){tombo=1.6;ladoT=Math.sign(lat);lat=latv=0;fala('💥 Caiu! Balançou demais pro lado.');bip(60,.5)}}else{lat*=1-Math.min(1,dt*5);latv=0}
+// Cada contato contínuo conta uma única vez.
+const tempoAnterior=tRasp;
+tRasp=raspando?tRasp+dt:0;
+if(tq.placa&&tempoAnterior<2-1e-8&&tRasp>=2-1e-8){
+ if(++nRasp>=4){cai();tRasp=0;raspando=false}
+ else fala(`Raspada de 2 s: ${nRasp}/4`);
+}
+if(tRasp>=(tq.placa?4:10)-1e-8){
+ tombo=1.6;ladoT=Math.random()<.5?-1:1;tRasp=lat=latv=0;raspando=false;
+ fala('💥 Caiu! Raspou tempo demais.');bip(60,.5)
+}
+if(P.g>.2&&tombo<=0){latv+=(vira*3.6-lat*2.9-latv*2.55)*dt;lat+=latv*dt;if(Math.abs(lat)>1){tombo=1.6;ladoT=Math.sign(lat);lat=latv=0;fala('💥 Caiu! Balançou demais pro lado.');bip(60,.5)}}else{lat*=1-Math.min(1,dt*5);latv=0}
 if(tombo>0){tombo-=dt;P.v*=1-Math.min(1,dt*3)}
 if(P.g<=0)queda=false;if(tombo<=0&&P.g>.25){metros+=P.v*dt;recorde=Math.max(recorde,metros)}else metros=0;
 // ré: freio com a moto a 2 km/h ou menos
@@ -569,7 +618,7 @@ J.py+=J.vy*dt;J.vy-=14*dt;if(J.py<=0){J.py=0;J.vy=0}J.a+=((J.ag?1:0)-J.a)*Math.m
 let alv=A?(K.G?6:2.2):B?-1.6:J.y>.2?(m>.95?6:3*J.y):J.y<-.35?-1.6:0;if(J.ag)alv=Math.max(-1,Math.min(1.1,alv));H.v+=(alv-H.v)*Math.min(1,dt*8);const x=H.x+Math.sin(H.h)*H.v*dt,z=H.z+Math.cos(H.h)*H.v*dt;if(!bate(x,H.z,.35)&&!naMoto(x,H.z))H.x=x;if(!bate(H.x,z,.35)&&!naMoto(H.x,z))H.z=z}
 const f=Math.min(.999,P.v/max)*6;if(!man){const n=1+(f|0);if(n>P.mar||f<P.mar-1.15)P.mar=n}corta=montado&&!l&&!!K.K;cT=corta?cT+dt:0;const aberto=corta&&cT%.42<.3;
 // punho: torce, segura no corte e solta
-acel+=((corta?(aberto?1:.05):A&&montado&&!(embT>.12)?.65:0)-acel)*Math.min(1,dt*(corta?26:9));
+acel+=((corta?(aberto?1:.05):A&&montado&&!(embT>.12)?.65*forca:0)-acel)*Math.min(1,dt*(corta?26:9));
 const alvoR=corta?(aberto?b[3]:b[3]*.45):P.v<1?(A&&montado?b[3]*.6:1200):b[3]*(P.mar===1?.2+.75*(f%1):.55+.42*(f%1));const rm=corta?alvoR:emb?(A&&montado?b[3]:1200):P.v<1?(A&&montado?b[3]*.6:1200):b[3]*Math.max(A?.25:.1,Math.min(1,P.v/lim));P.preso=!corta&&A&&montado&&(man?(emb?P.rpm>b[3]*.97:P.v>=lim*.985):P.v>=max*.98);P.rpm+=((man?rm:alvoR)-P.rpm)*Math.min(1,dt*(corta?22:9));corteSeco=aberto&&P.rpm>b[3]*.9&&(cT*26|0)%2===1;
 if(corteSeco)P.rpm=b[3]*.88;
 if(mis){const m=MS[mis.i];if(m[2]==='vel'&&P.v*3.6>=m[3])fim(1);else if(m[2]==='grau'){if(P.g>.4)mis.n+=P.v*dt;else mis.n=0;if(mis.n>=m[3])fim(1)}else if(m[2]==='ir'){if(Math.hypot(H.x-alvo.position.x,H.z-alvo.position.z)<6){bip(660,.15);if(++mis.n>=m[3])fim(1);else ponto()}if(mis&&mis.t&&(mis.t-=dt)<=0)fim(0)}}
@@ -1758,12 +1807,12 @@ if(jogando&&!cenaRoubo)passo(dt);ronco(jogando&&montado);
 const eu=montado?P:H;mundo(camP===3?livre.x:eu.x,camP===3?livre.z:eu.z,vivos.size<10?49:1);
 bike.position.set(P.x,0,P.z);bike.rotation.set(0,P.h,0);
 const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(sentado0?(P.g>.12?S.mg:S.mc):0,dt);
-U.tomba.rotation.z=tombo>0?-ladoT*1.3*Math.min(1,(1.6-tombo)*3,tombo*3):(sentado0?P.inc*.7-(P.g>.2?lat*.3:0):P.inc);U.tomba.rotation.y=sentado0&&mj.ginga||0;U.pivo.rotation.x=-P.g;U.corpo.position.y=(sentado0?sus.y:0);U.corpo.rotation.x=sentado0?sus.p:0;
+U.tomba.rotation.z=tombo>0?-ladoT*1.3*Math.min(1,(1.6-tombo)*3,tombo*3):(sentado0?P.inc*.81-Math.min(1,P.g/.85)*lat*.34:P.inc);U.tomba.rotation.y=sentado0&&mj.ginga||0;U.pivo.rotation.x=-P.g;U.corpo.position.y=(sentado0?sus.y:0);U.corpo.rotation.x=sentado0?sus.p:0;
 apoiarPlaca(U);
 if(U.mesa){
  // Mantém o giro visual em velocidade sem alterar a trajetória.
  const limite=(fit===ajuste18?35:30)*Math.PI/180;
- const minimo=10*Math.PI/180;
+ const minimo=(13+9*Math.min(1,P.g/1.15))*Math.PI/180;
  const ang=(sentado0?esterco:0)*(minimo+(limite-minimo)/(1+(P.v/5.5)**2));
  U.mesa.rotation.y=ang;
  rodas[1].rotation.order='YXZ';rodas[1].rotation.y=ang;
@@ -1781,14 +1830,14 @@ bike.updateMatrixWorld(true);
 if(!jogando){giro+=dt*.4;const d=innerWidth<innerHeight?4:3;cam.position.set(P.x+Math.sin(giro)*d,1.5,P.z+Math.cos(giro)*d);cam.lookAt(P.x,.6,P.z);heroi.visible=false}
 else if(camP===3){const fr=new T.Vector3(Math.sin(yaw)*Math.cos(pit),-Math.sin(pit),Math.cos(yaw)*Math.cos(pit));livre.addScaledVector(fr,((K.A?1:0)-(K.B?1:0))*25*dt);yaw+=((K.L?1:0)-(K.R?1:0))*dt*2;livre.y=Math.max(.5,livre.y+(K.G?8*dt:0));cam.position.copy(livre);cam.lookAt(livre.clone().add(fr))}
 else if(camP===2){const a=eu.h+yaw;let p=pit;
-if(montado){const e=noModelo(HEAD).p.multiplyScalar(ALT);const em=cam.aspect<1;const q=fit.quadril,ref=V3(0,q[1]+.66,q[2]+.3).lerp(e,.3);cam.position.copy(bike.userData.corpo.localToWorld(V3(ref.x,ref.y+(em?.2:.16),ref.z-(U.mesa?.115:em?.08:.04))));p-=P.g*.6}
+if(montado){const e=noModelo(HEAD).p.multiplyScalar(ALT);const em=cam.aspect<1;const q=fit.quadril,ref=V3(0,q[1]+.66,q[2]+.3).lerp(e,.3);cam.position.copy(bike.userData.corpo.localToWorld(V3(ref.x,ref.y+(em?.2:.16),ref.z-.17-.11*Math.min(1,P.g))));p-=P.g*.675}
 else{const e=noModelo(HEAD).p.multiplyScalar(ALT);cam.position.set(H.x+Math.sin(H.h)*.14,e.y+.1,H.z+Math.cos(H.h)*.14)}
-if(montado&&U.mesa)p+=fit===AJUSTE_BMW?.18:.11;
+if(montado)p+=fit===AJUSTE_BMW?.12:.055;
 cam.lookAt(cam.position.x+Math.sin(a)*Math.cos(p),cam.position.y-Math.sin(p),cam.position.z+Math.cos(a)*Math.cos(p))}
-else{if(camP===0&&!arr&&Math.abs(eu.v)>1){yaw*=1-dt*2;pit+=(.3-pit)*dt*2}const a=eu.h+yaw,d=(montado?5:3.6)*dist*(camP===1?1.3:1),px=H.x,pz=H.z;let tapado=false;for(let t=.2;t<=1;t+=.05){const l=d*t*Math.cos(pit);if(bate(px-Math.sin(a)*l,pz-Math.cos(a)*l,.2)){tapado=true;break}}
+else{if(camP===0&&!arr&&Math.abs(eu.v)>1){yaw*=1-dt*2;pit+=(.3-pit)*dt*2}const a=eu.h+yaw-(montado&&camP===0?esterco*.14*Math.min(1,P.v/9):0),d=(montado?4.65+.34*P.g:3.6)*dist*(camP===1?1.3:1),px=H.x,pz=H.z;let tapado=false;for(let t=.2;t<=1;t+=.05){const l=d*t*Math.cos(pit);if(bate(px-Math.sin(a)*l,pz-Math.cos(a)*l,.2)){tapado=true;break}}
 const alto=window.DENTRO||tapado,pt=alto?Math.max(pit,1):pit,dc=alto?Math.max(d,4.6):d;
-cam.position.set(px-Math.sin(a)*Math.cos(pt)*dc,Math.max(.4,1.2+Math.sin(pt)*dc),pz-Math.cos(a)*Math.cos(pt)*dc);cam.lookAt(px,1.2,pz)}
-cam.fov=(camP===2&&jogando&&cam.aspect<1?86:65)+(montado?P.v*.22:0);cam.near=camP===2?.04:.1;cam.updateProjectionMatrix();
+cam.position.set(px-Math.sin(a)*Math.cos(pt)*dc,Math.max(.4,1.2+Math.sin(pt)*dc),pz-Math.cos(a)*Math.cos(pt)*dc);cam.lookAt(px,1.2+(montado?.22*P.g:0),pz)}
+cam.fov=(camP===2&&jogando?(cam.aspect<1?86:montado?72:65):65)+(montado?Math.min(12,P.v*.27):0);cam.near=camP===2?.04:.1;cam.updateProjectionMatrix();
 sol.position.set(eu.x+30,30,eu.z+18);sol.target.position.set(eu.x,0,eu.z);
 if(transicaoMoto&&camP<2){
  const k=transicaoMoto.t/.65;
@@ -1811,12 +1860,12 @@ function abre(tipo){const p=$('painel');for(const k in K)K[k]=0;p.hidden=false;
 p.innerHTML='<button data-x="1">✕ Fechar</button>'+(tipo==='motos'?M.map((m,i)=>`<button data-m="${i}" class="${i===S.m?'on':''}">${TESTE||S.tem.includes(i)?'':'🔒 '}${m[0]} · ${m[4]} km/h</button>`).join(''):
 `<h3>Câmbio</h3><button data-c="1" class="${S.cfg.auto?'on':''}">Automático: só acelerar</button><button data-c="0" class="${S.cfg.auto?'':'on'}">Manual: você troca a marcha</button><h3>Botões na tela</h3>`+OPC.map(([id,n])=>`<button data-o="${id}">${S.cfg.off[id]?'⬜':'✅'} ${n}</button>`).join(''));
 p.querySelectorAll('button').forEach(b=>b.onclick=()=>{const d=b.dataset;if(d.x){p.hidden=true;return}
-if(d.m!=null){const i=+d.m;if(!TESTE&&!S.tem.includes(i)){b.textContent='🔒 Compre na Garagem';return}S.m=vis=i;P.v=P.g=gv=0;P.mar=1;troca(i);p.hidden=true}
+if(d.m!=null){const i=+d.m;if(!TESTE&&!S.tem.includes(i)){b.textContent='🔒 Compre na Garagem';return}S.m=vis=i;P.v=P.g=gv=0;P.mar=1;tRasp=nRasp=0;semPlaca=raspando=false;troca(i);p.hidden=true}
 else{if(d.c!=null){S.cfg.auto=d.c==='1';P.mar=1}else S.cfg.off[d.o]=!S.cfg.off[d.o];abre('cfg')}save();aplica()})}
 $('bT').onclick=()=>abre('motos');$('bS').onclick=()=>abre('cfg');
 
 // toque com vários dedos: cada dedo segura o próprio botão, sem um soltar o outro
-{const SEGURA={bL:'L',bR:'R',bG:'G',bK:'K',bB:'B',bA:'A',bEm:'E'},botao=t=>{const b=t.target.closest&&t.target.closest('button');return b&&(b.id in SEGURA||b.id==='bUp'||b.id==='bDn')?b:null};
+{const SEGURA={bG:'G',bK:'K',bB:'B',bA:'A',bEm:'E'},botao=t=>{const b=t.target.closest&&t.target.closest('button');return b&&(b.id in SEGURA||b.id==='bUp'||b.id==='bDn')?b:null};
 for(const id of[...Object.keys(SEGURA),'bUp','bDn']){const b=$(id);for(const ev of['onpointerdown','onpointerup','onpointercancel','onpointerleave']){const f=b[ev];if(f)b[ev]=e=>{e.preventDefault();if(e.pointerType!=='touch')f(e)}}}
 const toque=e=>{const novos=[...e.changedTouches].map(botao).filter(Boolean);if(!novos.length)return;if(e.cancelable)e.preventDefault();
 const ativos=new Set([...e.touches].map(botao).filter(Boolean).map(b=>b.id));
