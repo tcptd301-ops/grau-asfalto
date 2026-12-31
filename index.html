@@ -293,9 +293,15 @@ ponteiro=new T.Group();ponteiro.position.z=-.007;painel.add(ponteiro);mesh(box(.
 // monta a hierarquia: tombar > pivô no eixo traseiro (grau) > rodas + chassi (suspensão)
 function monta(fit,roda,chassi){const g=new T.Group(),tomba=new T.Group(),pivo=new T.Group(),base=new T.Group(),corpo=new T.Group();
 g.add(tomba);tomba.add(pivo);pivo.position.set(0,fit.r,fit.zr);pivo.add(base);base.position.set(0,-fit.r,-fit.zr);base.add(corpo,...roda);chassi.forEach(o=>corpo.add(o));
-if(fit===AJUSTE_BMW){const metal=mat(0x8a8f96,{metalness:.9,roughness:.35});
-for(const n of[-1,1]){const y=fit.pe[1]-.085,z=fit.pe[2]+.07;
-const barra=mesh(new T.CylinderGeometry(.018,.018,.17,10),metal,n*.19,y,z,corpo);barra.rotation.z=Math.PI/2;mesh(box(.03,.14,.045),metal,n*.11,y+.06,z-.02,corpo).rotation.x=-.3}}
+const metal=mat(0x898e95,{metalness:.72,roughness:.35}),borracha=mat(0x232529);
+for(const lado of [-1,1]){
+ const [x,y,z]=fit.pe,apoio=new T.Group();
+ apoio.name='Pedaleira';apoio.position.set(lado*x,y-.085,z+.065);
+ corpo.add(apoio);
+ mesh(box(.165,.026,.056),metal,-lado*.027,-.006,0,apoio);
+ mesh(box(.034,.14,.045),metal,-lado*.102,.049,-.018,apoio).rotation.x=-.3;
+ for(let i=-3;i<=3;i++)mesh(box(.013,.014,.062),borracha,i*.017,.01,0,apoio);
+}
 g.userData={tomba,pivo,corpo,fit};return g}
 // Intervalos de índices das manoplas, comandos e mesa nos dois modelos.
 const indicesBMW=[[0,546],[2664,3171],[8340,8736],[12096,12822],[13164,13332],[13635,13785],[14739,14985],[15108,15225],[15489,15603],[16245,16329],[16533,16695],[17079,17211],[18057,18189]];
@@ -552,10 +558,54 @@ function moverCamera(a,b,t){
  cam.position.setFromSpherical(de).add(foco);cam.lookAt(foco);
  cam.fov=a.fov+(b.fov-a.fov)*t;cam.updateProjectionMatrix();
 }
-let transicaoMoto=null;
+let transicaoMoto=null,aproximacao=null;
+function irParaEsquerda(){
+ const c=Math.cos(P.h),s=Math.sin(P.h),dx=H.x-P.x,dz=H.z-P.z;
+ const x=dx*c-dz*s,z=dx*s+dz*c,f=bike.userData.fit;
+ const ponto=(u,v)=>V3(P.x+c*u+s*v,0,P.z-s*u+c*v);
+ const destino=ponto(.51,f.quadril[2]-.04);
+ const rotas=[];
+ for(const lado of [z>0?1:-1,z>0?-1:1]){
+  const lista=[V3(H.x,0,H.z)];
+  if(x<.42){
+   const ponta=lado*1.52;
+   if(Math.abs(z)<1.35||z*lado<0)lista.push(ponto(-.67,z),ponto(-.67,ponta));
+   lista.push(ponto(.67,ponta));
+  }
+  lista.push(destino);
+  let livre=true;
+  for(let i=1;i<lista.length;i++){
+   const a=lista[i-1],b=lista[i],n=Math.ceil(a.distanceTo(b)/.12);
+   for(let j=1;j<=n;j++){
+    const p=a.clone().lerp(b,j/n);
+    if(bate(p.x,p.z,.22))livre=false;
+   }
+  }
+  if(livre)rotas.push(lista);
+ }
+ if(!rotas.length){fala('Deixe espaço à esquerda da moto');return}
+ const linha=new T.CurvePath();
+ const pontos=rotas[0];
+ for(let i=1;i<pontos.length;i++)if(pontos[i].distanceTo(pontos[i-1])>.001)linha.add(new T.LineCurve3(pontos[i-1],pontos[i]));
+ aproximacao={linha,destino,t:0,d:Math.max(.1,linha.getLength()/6.4),bike};
+ window.JOY.ag=false;window.JOY.a=window.JOY.py=window.JOY.vy=0;
+ som();
+}
+function aproximar(dt){
+ const a=aproximacao;
+ if(!jogando||a.bike!==bike||cenaRoubo||montado){aproximacao=null;H.v=0;return}
+ const k=Math.min(1,(a.t+=dt)/a.d);
+ const p=a.linha.getPoint(k)||a.destino;
+ const ang=k>.83?P.h:Math.atan2(p.x-H.x,p.z-H.z);
+ H.h+=Math.atan2(Math.sin(ang-H.h),Math.cos(ang-H.h))*Math.min(1,dt*20);
+ H.v=Math.min(6,Math.hypot(p.x-H.x,p.z-H.z)/(dt||1))*Math.min(1,(1-k)*6);
+ H.x=p.x;H.z=p.z;
+ if(k===1){H.h=P.h;H.v=0;aproximacao=null;sobe(true)}
+}
+
 function iniciarTransicao(){
  heroi.updateWorldMatrix(true,true);
- transicaoMoto={t:0,camera:estadoCamera(),pos:ossos[HIPS].getWorldPosition(V3(0,0,0)),
+ transicaoMoto={subindo:!montado,pes:PERNA.map(v=>ossos[v[2]].getWorldPosition(V3(0,0,0))),t:0,camera:estadoCamera(),pos:ossos[HIPS].getWorldPosition(V3(0,0,0)),
   rot:ossos.map((o,i)=>i===HIPS?o.getWorldQuaternion(new T.Quaternion()):o.quaternion.clone())};
 }
 function animarTransicao(dt){
@@ -569,12 +619,40 @@ function animarTransicao(dt){
  ossos[HIPS].position.y+=.16*arco/ALT;
  const inv=heroi.getWorldQuaternion(new T.Quaternion()).invert();
  ossos.forEach((o,i)=>o.quaternion.slerp(i===HIPS?inv.multiply(a.rot[i]):a.rot[i],1-k));
+ if(a.subindo){
+  const fase=(i,f)=>{const u=T.MathUtils.clamp((t-i)/(f-i),0,1);return u*u*(3-2*u)};
+  const maos=fase(.04,.48);
+  BRACO.forEach(([om,co,mao],n)=>{
+   const lado=n?-1:1;
+   const alvo=noModelo(mao).p.lerp(V3(lado*bike.userData.fit.G[0],...bike.userData.fit.G.slice(1)).divideScalar(ALT),maos*(1-fase(.68,1)));
+   if(t<.99)ik(om,co,mao,alvo,V3(lado*.7,-.6,-.35),V3(0,0,-1));
+  });
+  const fit=bike.userData.fit,passa=fase(.23,.94);
+  ossos[HIPS].position.x=pos.x*(1-fase(.2,.82));
+  ossos[HIPS].position.y+=.085*arco/ALT;
+  ossos[SPINE].rotation.x+=.22*arco;
+  PERNA.forEach(([c,q,pe],i)=>{
+   const lado=i?-1:1,u=i?passa:fase(0,.32);
+   const p=heroi.worldToLocal(a.pes[i].clone());
+   const fim=V3(lado*fit.pe[0],fit.pe[1],fit.pe[2]).divideScalar(ALT);
+   p.lerp(fim,u);
+   const arcoPe=Math.sin(Math.PI*u);
+   if(i){
+    p.x=(p.x*ALT-.11*arcoPe)/ALT;
+    p.y+=(fit.quadril[1]+.06)*arcoPe/ALT;
+    p.z-=.44*arcoPe/ALT;
+   }else p.y+=.1*arcoPe/ALT;
+   ik(c,q,pe,p,V3(lado*(.3+1.3*arcoPe),.25-.38*arcoPe,1-.65*arcoPe),V3(0,0,1));
+   poe(pe,QX(.12*u+.32*arcoPe));
+  });
+  return;
+ }
  ossos[16].rotation.z-=1.15*arco;
  ossos[16].rotation.x-=.42*arco;
  ossos[17].rotation.x+=.65*arco;
  ossos[SPINE].rotation.x+=.19*arco;
 }
-function sobe(){if(cenaRoubo)return;if(!montado){if(Math.hypot(H.x-P.x,H.z-P.z)>4){fala('Chegue perto da moto');return}iniciarTransicao();montado=true;som()}else{if(P.v>2){fala('Pare a moto pra descer');return}if(P.g>.05){fala('Abaixe a frente da moto');return}iniciarTransicao();montado=false;P.g=gv=P.v=0;H.h=P.h;H.x=P.x+Math.cos(P.h)*1.2;H.z=P.z-Math.sin(P.h)*1.2;if(bate(H.x,H.z,.3)){H.x=P.x;H.z=P.z}}
+function sobe(pronto=false){if(cenaRoubo||aproximacao||transicaoMoto)return;if(!montado){if(Math.hypot(H.x-P.x,H.z-P.z)>4){fala('Chegue perto da moto');return}if(pronto!==true){irParaEsquerda();return}iniciarTransicao();montado=true;som()}else{if(P.v>2){fala('Pare a moto pra descer');return}if(P.g>.05){fala('Abaixe a frente da moto');return}iniciarTransicao();montado=false;P.g=gv=P.v=0;H.h=P.h;H.x=P.x+Math.cos(P.h)*1.2;H.z=P.z-Math.sin(P.h)*1.2;if(bate(H.x,H.z,.3)){H.x=P.x;H.z=P.z}}
 P.mar=1;P.preso=false;setTimeout(aplica);$('bE').textContent=montado?'🚶 Descer':'🏍 Subir';$('bA').textContent=montado?'ACELERA':'ANDAR';$('bB').textContent=montado?'FREIO':'VOLTAR';$('bG').textContent=montado?'GRAU':'CORRER';$('dir').classList.toggle('moto',montado);K.K=0}
 onkeydown=e=>{if(e.code==='KeyE'&&jogando&&!e.repeat)sobe();if(e.code==='KeyC'&&jogando)$('bC').onclick();if(teclas[e.code]){K[teclas[e.code]]=1;e.preventDefault()}};onkeyup=e=>{if(teclas[e.code])K[teclas[e.code]]=0};
 // missões
@@ -613,13 +691,14 @@ P.h+=esterco*dt*Math.min(1,P.v/6)*(2.25/(1+(P.v/21)**1.5))*(1-.52*Math.min(1,P.g
 // grau: a rabeta apoia no chão; só cai se balançar demais pros lados
 
 const tq=toque(),lim2=tq.g;
-if((B||tombo>0)&&g0>0){queda=true}
+if(tombo>0&&g0>0){queda=true}
 const puxando=!l&&!queda&&!B&&tombo<=0&&(K.G||K.A&&g0>0)&&P.v>=5/3.6;
-if(g0>=inicioEquilibrio&&!queda&&!B&&tombo<=0){
-
- const alvo=A&&!emb?lim2:inicioEquilibrio;
- const passoG=(alvo>g0?.52:1.05)*dt;
- P.g=g0+Math.max(-passoG,Math.min(passoG,alvo-g0));gv=0;
+// O freio corrige o ângulo sem bloquear a próxima puxada.
+if(g0>0&&B&&tombo<=0){
+ P.g=Math.max(0,g0-dt*1.38);gv=0;
+}else if(g0>=inicioEquilibrio-9*Math.PI/180&&!queda&&tombo<=0){
+ const taxa=puxando&&!emb?.68:.27+.16*Math.min(1,g0/inicioEquilibrio);
+ P.g=Math.min(lim2,g0+taxa*dt);gv=0;
 }else{
 if(puxando&&g0>0&&gv<0)gv=0;
 const gravidade=1.7*Math.max(.45,Math.cos(P.g*1.25));
@@ -1643,7 +1722,7 @@ function perseguir(dt){
 const botao=$('roubar');
 function alvo(){
  const j=window.JOY;
- if(!jogando||montado||transicaoMoto||cenaRoubo||camP===3||j.py||j.vy||j.ag||!$('cel').hidden||!$('painel').hidden)return null;
+ if(!jogando||montado||aproximacao||transicaoMoto||cenaRoubo||camP===3||j.py||j.vy||j.ag||!$('cel').hidden||!$('painel').hidden)return null;
  let melhor=null,limite=2.35;
  for(const p of lista){
   if(p.ligacao||p.semCelular||!p.raiz.visible||!p.celular.visible||p.baixo||p.celular.scale.x<.99)continue;
@@ -1857,7 +1936,7 @@ return {atualizar,marcarRadar,animarJogador};
 })();
 
 function loop(t){const dt=Math.min(.05,(t-ant)/1000||0);ant=t;
-if(jogando&&!cenaRoubo)passo(dt);ronco(jogando&&montado);
+if(aproximacao)aproximar(dt);else if(jogando&&!cenaRoubo&&!transicaoMoto?.subindo)passo(dt);ronco(jogando&&montado);
 const eu=montado?P:H;mundo(camP===3?livre.x:eu.x,camP===3?livre.z:eu.z,vivos.size<10?49:1);
 bike.position.set(P.x,0,P.z);bike.rotation.set(0,P.h,0);
 const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(sentado0?(P.g>.12?S.mg:S.mc):0,dt);
