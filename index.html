@@ -2063,17 +2063,43 @@ function apoiarPlaca(U){
   pl.updateMatrixWorld(true);
  }
 }
-let solta=null,vq=0,noPiso=false;
-function cai(){const U=bike.userData;semPlaca=true;if(solta)sc.remove(solta);solta=U.placa;bike.updateMatrixWorld(true);sc.attach(solta);vq=0;noPiso=false;fala('🔩 A placa caiu! Agora é na rabeta.')}
+let solta=null,vq=0,noPiso=false,vxPl=0,vzPl=0,rumoPl=0,quiques=0;
+function cai(){
+ const U=bike.userData;
+ semPlaca=true;
+ if(solta)sc.remove(solta);
+ solta=U.placa;
+ bike.updateMatrixWorld(true);sc.attach(solta);
+ rumoPl=P.h;quiques=0;noPiso=false;
+ const frente=Math.min(9,P.v*.58),lado=2.7;
+ vxPl=frente*Math.sin(P.h)+lado*Math.cos(P.h);
+ vzPl=frente*Math.cos(P.h)-lado*Math.sin(P.h);
+ vq=2.65;
+ fala('🔩 A placa caiu! Agora é na rabeta.')
+}
 const NM=500,marcas=new T.InstancedMesh(new T.PlaneGeometry(.09,.45).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x0a0a0a,transparent:true,opacity:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}),NM),mt=new T.Object3D();marcas.count=0;marcas.frustumCulled=false;sc.add(marcas);let im=0,ult=V3(0,0,0);
 function raspa(dt){
-if(solta&&!noPiso){
- vq-=9.8*dt;solta.position.y+=vq*dt;solta.rotation.x+=12*dt;
- if(pisoPlaca(solta)>=caixaPlaca.min.y){
-  solta.rotation.set(-Math.PI/2,0,P.h);
-  solta.position.y+=pisoPlaca(solta)-caixaPlaca.min.y;
-  noPiso=true;
+for(let resto=dt;solta&&!noPiso&&resto>0;){
+ const h=Math.min(resto,1/120);resto-=h;
+ solta.position.x+=vxPl*h;solta.position.z+=vzPl*h;
+ if(quiques<3){
+  vq-=9.81*h;solta.position.y+=vq*h;
+  solta.rotateX(h*16/(1+quiques));solta.rotateZ(h*9/(1+quiques));
+  const ajuste=pisoPlaca(solta)-caixaPlaca.min.y;
+  if(ajuste>=0){
+   solta.position.y+=ajuste;
+   if(vq<0){
+    quiques++;vq=-vq*.38;vxPl*=.67;vzPl*=.67;
+    if(quiques===3)solta.rotation.set(Math.PI/2,0,rumoPl);
+   }
+  }
  }
+ if(quiques===3){
+  solta.position.y+=pisoPlaca(solta)-caixaPlaca.min.y;
+  vxPl*=Math.exp(-6*h);vzPl*=Math.exp(-6*h);
+  noPiso=Math.hypot(vxPl,vzPl)<.05;
+ }
+ solta.updateMatrixWorld(true);
 }
 if(!raspando||!jogando||!montado)return;const U=bike.userData,c=toque().p,dy=c.y-U.fit.r,dz=c.z-U.fit.zr,w=bike.localToWorld(V3(0,.03,U.fit.zr-dy*Math.sin(P.g)+dz*Math.cos(P.g)));
 const bx=-Math.sin(P.h),bz=-Math.cos(P.h);for(let k=0;k<4;k++)faisca.nasce(w,bx*(2+Math.random()*5)+rd()*2,Math.random()*1.8,bz*(2+Math.random()*5)+rd()*2);
