@@ -812,13 +812,164 @@ function rua(p,x,z,dt){
  p.raiz.rotation.y=rumo+Math.atan2(p.desvio-anterior,Math.max(.001,dt*2.8));
  return (x-px)**2+(z-pz)**2;
 }
+// Testemunhas e patrulha. A posição do jogador só atualiza o destino se houver visão.
+const avisoPM=document.createElement('div');
+avisoPM.style.cssText='position:fixed;top:19%;left:50%;transform:translateX(-50%);background:#101929ec;border-left:4px solid #ff4559;padding:7px 12px;border-radius:6px;color:white;font:700 12px system-ui;white-space:nowrap;pointer-events:none';
+avisoPM.hidden=true;$('jogo').append(avisoPM);
+let patrulha=null,busca=null,contato190=0;
+function livre(a,b,r=0){
+ const dx=b.x-a.x,dz=b.z-a.z,n=Math.ceil(Math.hypot(dx,dz)/.36);
+ for(let i=1;i<=n;i++)if(bate(a.x+dx*i/n,a.z+dz*i/n,r))return false;
+ return true;
+}
+function denunciar(vitima){
+ const local=vitima.raiz.position;
+ for(const p of lista){
+  const pos=p.raiz.position;
+  if(p===vitima||p.semCelular||p.ligacao||p.recuperando||pos.distanceToSquared(local)>100||!livre(pos,local))continue;
+  p.ligacao={t:0,h:p.raiz.rotation.y,olha:Math.atan2(local.x-pos.x,local.z-pos.z),antes:acao(p.tempo%32,p.baixo)};
+  p.raiz.visible=true;p.corpo.geometry=pele.todo.geometry;
+  if(!contato190)contato190=2.35;
+ }
+}
+function telefonar(p,dt){
+ const l=p.ligacao,t=l.t+=dt,b=p.b;
+ const volta=suave((t-4.6)/.75),parar=janela(t,0,5.35,.48);
+ const discar=janela(t,.44,5.02,.62),ouvido=janela(t,1.42,4.74,.64);
+ const le=l.antes.le+(1-l.antes.le)*discar;
+ p.raiz.rotation.y=virar(l.h,l.olha,suave(t/.65)*(1-volta));
+ posar(p,{...l.antes,v:l.antes.v*(1-parar),le},p.tempo%32);
+ b[SPINE].rotation.x-=.14*janela(t,0,.72,.29);
+ b[HEAD].rotation.x+=ouvido*(-.51+.04*Math.sin(11*t));
+ b[HEAD].rotation.z-=.13*ouvido;
+ const toque=janela(t,1.04,1.69,.23);
+ gesto(b,BRACO[1],V3(.025,1.36,.29+.02*Math.sin(26*t)),V3(-1,-1,0),QX(-1.85),toque);
+ if(ouvido){
+  const pulso=junta(b,7).p.lerp(V3(.132,1.55,.087),ouvido);
+  gesto(b,BRACO[0],pulso,V3(.7,-1,.2),QX(-2.85),suave(ouvido*2));
+  const inv=junta(b,7).q.invert();
+  p.celular.position.set(-.018,.095,.071-.092*ouvido).applyQuaternion(inv).divideScalar(ALT);
+  p.celular.quaternion.copy(inv).multiply(QY(.28+1.29*ouvido)).multiply(QX(.52*(1-ouvido)));
+ }
+ if(t>=5.35){p.ligacao=null;p.espera=0}
+}
+function criarRocam(){
+ const antigos=[rodas,manopla,ponteiro],g=moto(2),pneus=rodas;
+ [rodas,manopla,ponteiro]=antigos;
+ const base=g.userData.corpo,branco=mat(0xf4f6fc),escuro=mat(0x151c29);
+ g.traverse(o=>{if(o.material?.color.getHex()===M[2][7])o.material=branco});
+ const pm=pessoa(0),b=pm.b;
+ base.add(pm.raiz);pm.raiz.scale.setScalar(ALT);
+ pm.corpo.material=mat(0x404959,{skinning:true});
+ b[0].position.set(0,.955,-.17).divideScalar(ALT);
+ b[1].rotation.x=.21;b[2].rotation.x=.18;b[HEAD].rotation.x=-.35;
+ const luzes=[];
+ const placa=document.createElement('canvas');placa.width=512;placa.height=256;
+ const ctx=placa.getContext('2d');
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,512,256);ctx.fillStyle='#d71d36';ctx.fillRect(0,0,512,35);
+ ctx.fillStyle='#141c2a';ctx.textAlign='center';ctx.font='900 116px sans-serif';ctx.fillText('ROCAM',256,151);
+ ctx.font='bold 54px sans-serif';ctx.fillText('PM • SÃO PAULO',256,222);
+ const marca=new T.MeshBasicMaterial({map:new T.CanvasTexture(placa)});
+ for(const n of [0,1]){
+  const s=n?-1:1;
+  membro(b,BRACO[n],V3(s*.27,1.09,.36),V3(s,-1,-.3),QX(-1.42));
+  membro(b,PERNA[n],V3(s*.2,.38,-.02),V3(s*.27,0,1),QX(.13));
+  mesh(box(.19,.33,.53),escuro,s*.253,.74,-.65,base);
+  mesh(new T.PlaneGeometry(.5,.25),marca,s*.35,.74,-.65,base).rotation.y=s*Math.PI/2;
+  const led=new T.MeshBasicMaterial({color:n?0x166aff:0xff1432});
+  luzes.push(led);
+  for(const z of [-.78,.54])mesh(box(.115,.074,.115),led,s*.185,z<0?1.085:1.03,z,base);
+ }
+ acessorio(b[HEAD],oval,branco,0,.04,.025,.148,.17,.169);
+ acessorio(b[HEAD],oval,lente,0,.052,.095,.151,.088,.131);
+ acessorio(b[CHEST],unidade,escuro,0,.026,0,.37,.32,.24);
+ acessorio(b[CHEST],new T.PlaneGeometry(1,1),marca,0,.045,-.124,.31,.155,1).rotation.y=Math.PI;
+ mesh(new T.PlaneGeometry(.35,.175),marca,0,.92,-.907,base).rotation.y=Math.PI;
+ mesh(new T.PlaneGeometry(.33,.165),marca,0,1.135,.62,base).rotation.x=-.25;
+ sc.add(g);return {g,pneus,luzes};
+}
+function acionar(){
+ if(busca){busca.t=0;busca.perdido=0;return}
+ const eu=montado?P:H;
+ const ruaX=Math.round(eu.x/80)*80,ruaZ=Math.round(eu.z/80)*80;
+ const horizontal=Math.abs(eu.z-ruaZ)<Math.abs(eu.x-ruaX);
+ const s=(horizontal?Math.sin(P.h):Math.cos(P.h))>0?-1:1;
+ const x=horizontal?eu.x+s*32:ruaX,z=horizontal?ruaZ:eu.z+s*32;
+ patrulha??=criarRocam();
+ patrulha.g.visible=true;
+ busca={x,z,h:Math.atan2(eu.x-x,eu.z-z),v:11,t:0,perdido:0,ultimo:{x:eu.x,z:eu.z}};
+ if(AC){
+  const som=AC.createOscillator(),ganho=AC.createGain();
+  ganho.gain.value=0;som.type='triangle';som.connect(ganho).connect(AC.destination);som.start();
+  Object.assign(busca,{som,ganho});
+ }
+}
+function encerrar(){
+ if(busca?.som){busca.som.stop();busca.ganho.disconnect()}
+ busca=null;if(patrulha)patrulha.g.visible=false;
+ avisoPM.hidden=true;
+}
+function perseguir(dt){
+ if(!jogando){
+  if(patrulha)patrulha.g.visible=false;
+  if(busca?.ganho)busca.ganho.gain.setTargetAtTime(0,AC.currentTime,.03);
+  return;
+ }
+ if(contato190>0){
+  avisoPM.hidden=false;avisoPM.textContent='190   •   Testemunha ligando';
+  contato190=Math.max(0,contato190-dt);if(!contato190)acionar();
+ }
+ if(!busca)return;
+ const q=busca,eu=montado?P:H,{g,pneus,luzes}=patrulha;
+ g.visible=true;q.t+=dt;
+ const d=Math.hypot(eu.x-q.x,eu.z-q.z);
+ const vendo=d<115&&livre(q,eu);
+ if(vendo){
+  q.ultimo.x=eu.x;q.ultimo.z=eu.z;q.perdido=0;
+  q.direcao=eu.h;
+ }else{
+  q.perdido+=dt;
+  // Quando perde contato, procura nas saídas livres do último ponto observado.
+  if(Math.hypot(q.ultimo.x-q.x,q.ultimo.z-q.z)<4){
+   const curso=q.direcao??q.h;
+   for(const curva of [0,Math.PI/2,-Math.PI/2,Math.PI]){
+    const a=curso+curva,ponto={x:q.x+16*Math.sin(a),z:q.z+16*Math.cos(a)};
+    if(livre(q,ponto,.5)){q.ultimo=ponto;q.direcao=a;break}
+   }
+  }
+ }
+ if(q.t>=20&&q.perdido>=4){encerrar();fala('Você despistou a ROCAM');return}
+ const dx=q.ultimo.x-q.x,dz=q.ultimo.z-q.z,dist=Math.hypot(dx,dz);
+ const rumo=Math.atan2(dx,dz);
+ let alvo=rumo;
+ // Testa curvas livres à frente antes de acelerar ou contornar uma esquina.
+ const raio=Math.min(dist,Math.max(3,q.v*.52));
+ for(const desvio of [0,.36,-.36,.78,-.78,1.3,-1.3,1.7,-1.7,2.4,-2.4,Math.PI]){
+  alvo=rumo+desvio;
+  if(livre(q,{x:q.x+raio*Math.sin(alvo),z:q.z+raio*Math.cos(alvo)},.46))break;
+ }
+ const erro=virar(q.h,alvo,1)-q.h;
+ q.h+=T.MathUtils.clamp(erro,-3.4*dt,3.4*dt);
+ const meta=Math.min(62,Math.max(0,(dist-2.8)*1.55+(vendo?Math.max(0,eu.v):0)))*Math.max(0,Math.cos(erro));
+ q.v+=T.MathUtils.clamp(meta-q.v,-25*dt,12*dt);
+ const passo=Math.min(dt*q.v,Math.max(0,dist-2.3)),x=q.x+passo*Math.sin(q.h),z=q.z+passo*Math.cos(q.h);
+ if(livre(q,{x,z},.44)){q.x=x;q.z=z}else q.v=0;
+ g.position.set(q.x,chaoEm(q.x,q.z),q.z);g.rotation.y=q.h;
+ g.userData.tomba.rotation.z+=(T.MathUtils.clamp(-erro*q.v*.06,-.45,.45)-g.userData.tomba.rotation.z)*Math.min(1,dt*7);
+ for(const w of pneus)w.rotation.x+=passo/.39;
+ luzes.forEach((l,i)=>l.color.set((Math.floor(q.t*8)%2===i)?(i?0x267aff:0xff1732):0x252535));
+ if(q.som){q.som.frequency.value=840+290*Math.sin(q.t*6);q.ganho.gain.setTargetAtTime(.045/(1+d*.06),AC.currentTime,.05)}
+ avisoPM.hidden=false;
+ const txt='ROCAM   •   '+(vendo?'À VISTA':'BUSCANDO')+'   ·   '+Math.round(d)+' m   ·   '+Math.floor(q.t)+' s';
+ if(avisoPM.textContent!==txt)avisoPM.textContent=txt;
+}
 const botao=$('roubar');
 function alvo(){
  const j=window.JOY;
  if(!jogando||montado||transicaoMoto||cenaRoubo||camP===3||j.py||j.vy||j.ag||!$('cel').hidden||!$('painel').hidden)return null;
  let melhor=null,limite=2.35;
  for(const p of lista){
-  if(p.semCelular||!p.raiz.visible||!p.celular.visible||p.baixo||p.celular.scale.x<.99)continue;
+  if(p.ligacao||p.semCelular||!p.raiz.visible||!p.celular.visible||p.baixo||p.celular.scale.x<.99)continue;
   const {x,z}=p.raiz.position,dx=x-H.x,dz=z-H.z,d=Math.hypot(dx,dz);
   if(d>=limite||d<.01)continue;
   const fx=x-.76*dx/d,fz=z-.76*dz/d;
@@ -943,7 +1094,7 @@ function encenar(c,dt){
  gesto(ossos,BRACO[1],pulso,V3(-.45,-1,-.4),QX(-1.56*pega-.65*puxa+2.1*guarda),suave(pega*2)*(1-suave((t-1.81)/.49)));
  if(t>=.42&&!p.semCelular){
   // Preserva a posição mundial do aparelho na troca de mãos.
-  ossos[11].attach(p.celular);p.semCelular=true;
+  ossos[11].attach(p.celular);p.semCelular=true;denunciar(p);
  }
  if(p.semCelular){
   if(!c.tamanho)c.tamanho=p.celular.scale.clone();
@@ -983,6 +1134,7 @@ function atualizar(dt){
  for(const p of lista){
   if(!jogando){p.raiz.visible=false;continue}
   if(p===cenaRoubo?.p)continue;
+  if(p.ligacao){telefonar(p,dt);continue}
   if(p.recuperando){
    const c=p.recuperando;c.t+=dt;
    reacao(c,c.t-c.passos);
@@ -1013,10 +1165,18 @@ function atualizar(dt){
   posar(p,m,t);
  }
  if(cenaRoubo)encenar(cenaRoubo,dt);
+ perseguir(dt);
  const mostrar=!!alvo();
  if(botao.hidden===mostrar)botao.hidden=!mostrar;
 }
-return {atualizar};
+function marcarRadar(mm,X,Y){
+ if(!busca)return;
+ const x=X(busca.x),y=Y(busca.z),k=Math.min(1,46/(Math.hypot(x,y)||1));
+ mm.beginPath();mm.arc(x*k,y*k,4.2,0,tau);
+ mm.fillStyle=Math.floor(busca.t*5)%2?'#ed2041':'#146aff';mm.fill();
+ mm.lineWidth=1.4;mm.strokeStyle='#fff';mm.stroke();
+}
+return {atualizar,marcarRadar};
 })();
 
 function loop(t){const dt=Math.min(.05,(t-ant)/1000||0);ant=t;
@@ -1159,6 +1319,7 @@ else if(q.vila){ret(39,-27,17,17,'#6d6f78');ret(47,-18,3,5,'#d8d2c4')}
 else for(const b of q.caixas)if(b[2]>.5){ret(b[0]-1,b[1]+1,b[2]*2,b[3]*2,'#0005');ret(b[0],b[1],b[2]*2,b[3]*2,['#c4603c','#6f7f95','#d8c49a','#2d5a27'][z])}
 mm.strokeStyle='#ffd23f';mm.lineWidth=.8;mm.setLineDash([3,3]);mm.beginPath();mm.moveTo(X_(q.i*80),Y(q.j*80));mm.lineTo(X_(q.i*80+80),Y(q.j*80));mm.moveTo(X_(q.i*80),Y(q.j*80));mm.lineTo(X_(q.i*80),Y(q.j*80+80));mm.stroke();mm.setLineDash([])}
 if(alvo.visible){let x=X_(alvo.position.x),y=Y(alvo.position.z);const l=Math.hypot(x,y);if(l>46){x*=46/l;y*=46/l}mm.fillStyle='#fd0';mm.beginPath();mm.arc(x,y,5,0,7);mm.fill()}
+pedestres.marcarRadar(mm,X_,Y);
 mm.setTransform(3,0,0,3,165,165);mm.fillStyle='#ff3b1f';mm.strokeStyle='#fff';mm.lineWidth=1.5;mm.beginPath();mm.moveTo(0,-7);mm.lineTo(5,6);mm.lineTo(0,3);mm.lineTo(-5,6);mm.closePath();mm.fill();mm.stroke()}
 
 // ===== MANSÃO COM GARAGEM (modelo 3D) =====
