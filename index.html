@@ -311,9 +311,11 @@ function direcao(moto,modelo,ktm){
  const u=moto.userData,geo=modelo.geometry;
  if(!partesDirecao.has(geo)){
   const ix=geo.index.array,fixo=[],movel=[],suporte=[];
-  // Porta-placa e setas da ADV, separados do quadro original.
+  // Porta-placa e setas de cada modelo. Preserva a cobertura superior da BMW.
+  const intervalos=ktm?[[16449,18381],[136596,138756],[140076,142353]]:
+    [[546,606],[5298,5532],[5844,5976],[8736,9060],[9069,9111],[14346,14478],[15828,15906]];
   const separar=i=>{
-   if(ktm&&((i>=16449&&i<18381)||(i>=136596&&i<138756)||(i>=140076&&i<142353)))suporte.push(ix[i]);
+   if(intervalos.some(([a,b])=>i>=a&&i<b))suporte.push(ix[i]);
    else fixo.push(ix[i]);
   };
   let inicio=0;
@@ -326,7 +328,7 @@ function direcao(moto,modelo,ktm){
   partesDirecao.set(geo,[fixo,movel,suporte].map(ids=>{
    const g=new T.BufferGeometry();
    for(const nome in geo.attributes)g.setAttribute(nome,geo.attributes[nome]);
-   if(ids===suporte&&ktm){
+   if(ids===suporte){
     for(const nome in geo.attributes){
      const a=geo.attributes[nome],n=a.itemSize,data=new Float32Array(ids.length*n);
      ids.forEach((id,i)=>{data[i*n]=a.getX(id);data[i*n+1]=a.getY(id);if(n===3)data[i*n+2]=a.getZ(id)});
@@ -339,9 +341,10 @@ function direcao(moto,modelo,ktm){
  modelo.geometry=fixo;
  const mesa=u.mesa=new T.Group(),barra=modelo.clone();
  barra.geometry=movel;
- if(ktm){
+ if(suporte.attributes.position.count){
   const base=u.suporte=modelo.clone();
   base.geometry=suporte;modelo.parent.add(base);
+  if(!ktm)mesh(box(.047,.058,.048),mat(0x25262a),-.006,.902,-.914,base).rotation.x=.45;
  }
  mesa.position.set(0,ktm?1.15:.97,ktm?.582:.465);
  barra.position.sub(mesa.position);mesa.add(barra);u.corpo.add(mesa);
@@ -2164,13 +2167,13 @@ const rd=()=>Math.random()-.5;
 // rabeta e placa: acha o ponto mais baixo da traseira de cada moto
 const placaTex=tex(256,(g,w)=>{g.fillStyle='#fff';g.fillRect(0,0,w,w);g.fillStyle='#039';g.fillRect(0,0,w,60);g.fillStyle='#fff';g.font='bold 34px Arial';g.fillText('BRASIL',60,42);g.fillStyle='#111';g.font='bold 62px Arial';g.fillText('GRU2A26',4,170)});
 function acha(U,semBase=false){bike.updateMatrixWorld(true);const inv=bike.matrixWorld.clone().invert(),v=new T.Vector3();let p=null;
-U.corpo.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;for(let k=o;k&&k!==U.corpo;k=k.parent)if(k===heroi)return;if(semBase&&o===U.suporte)return;
+U.corpo.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;for(let k=o;k&&k!==U.corpo;k=k.parent)if(k===heroi)return;if(semBase&&(o===U.suporte||o.parent===U.suporte))return;
 const a=o.geometry.attributes.position,idx=semBase?o.geometry.index:null;
 for(let i=0;i<(idx?idx.count:a.count);i++){v.fromBufferAttribute(a,idx?idx.getX(i):i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);if(v.y>.74*(U.fit===ajuste18?escala18:1)&&v.z<U.fit.zr+.3&&(!p||v.z<p.z))p=v.clone()}});
 p=p||V3(0,.85,U.fit.zr-.25);p.x=0;return{g:angulo(U,p.y,p.z),p}}
 function angulo(U,y,z){const dy=y-U.fit.r,dz=z-U.fit.zr,h=Math.hypot(dy,dz);return Math.min(1.8,Math.atan2(dy,-dz)+Math.asin(Math.min(1,U.fit.r/h)))}
 function toque(){const U=bike.userData;if(!U.rab){const rx=U.pivo.rotation.x,rz=U.tomba.rotation.z,cy=U.corpo.position.y,cx=U.corpo.rotation.x;U.pivo.rotation.x=U.tomba.rotation.z=U.corpo.position.y=U.corpo.rotation.x=0;
-U.rab=acha(U);if(U.suporte)U.rabLivre=acha(U,true);const pl=new T.Mesh(box(.2,.14,.012),new T.MeshStandardMaterial({map:placaTex}));pl.position.set(0,U.rab.p.y-.12,U.rab.p.z-.1);pl.rotation.x=.6;const ha=new T.Mesh(box(.04,.025,.17),mat(0x111111));ha.position.set(0,.06,.05);if(U.suporte){ha.scale.z=.26;ha.position.set(0,.05,-.02)}pl.add(ha);U.corpo.add(pl);U.placa=pl;U.origemPlaca=pl.position.clone();
+U.rab=acha(U);if(U.suporte)U.rabLivre=acha(U,true);const pl=new T.Mesh(box(.2,.14,.012),new T.MeshStandardMaterial({map:placaTex}));pl.position.set(0,U.rab.p.y-.12,U.rab.p.z-.1);pl.rotation.x=.6;const ha=new T.Mesh(box(.04,.025,.17),mat(0x111111));ha.position.set(0,.06,.05);if(U.suporte){ha.scale.z=.26;ha.position.set(0,.05,-.02)}if(U.fit!==AJUSTE_BMW)pl.add(ha);U.corpo.add(pl);U.placa=pl;U.origemPlaca=pl.position.clone();
 // O primeiro canto a tocar o chão define o limite do grau.
 // Folga para equilibrar a 69° mesmo nas motos de rabeta longa.
 const angMin=76*Math.PI/180;
