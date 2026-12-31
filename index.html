@@ -25,7 +25,7 @@ h1{margin:0;font:italic 900 34px Impact,"Arial Black",sans-serif;color:#ffb300;t
 #roubar kbd{color:#ffd68b;border:1px solid #ffffff40;padding:1px 5px;border-radius:5px}@media(pointer:coarse){#roubar kbd{display:none}}
 </style></head><body>
 <div id="jogo" hidden><button hidden id="roubar"><svg width="16" height="21" viewBox="0 0 16 22" fill="none" stroke="#ffba55" stroke-width="2"><rect x="2" y="1" width="12" height="20" rx="3"/><path d="M6 17h4"/></svg>Roubar celular <kbd>R</kbd></button><div class="hud" id="top"></div><canvas id="mm" width="110" height="110"></canvas>
-<div class="hud" id="extra"><button id="bP">📱 Celular</button><button id="bM">🏠 Garagem</button><button id="bC">📷 Seguir</button><button id="bE">🏍 Subir</button><button id="bH">📢</button></div>
+<div class="hud" id="extra"><button id="bP">📱 Celular</button><button id="bM">🏠 Garagem</button><button id="bC">📷 Seguir</button><button id="bE">🏍 Subir</button></div>
 <div class="hud" id="esq"><button id="bL">◀</button><button id="bR">▶</button></div>
 <div class="hud" id="dir"><button id="bG">GRAU</button><button id="bK">✂️ CORTE</button><button id="bB">FREIO</button><button id="bA">ACELERA</button></div></div>
 <div id="menu"><div style="text-align:center"><h1>GRAU &amp; ASFALTO</h1><b id="din"></b></div>
@@ -512,7 +512,7 @@ $('ant').onclick=()=>{vis=(vis+M.length-1)%M.length;garagem()};$('prox').onclick
 $('go').onclick=()=>{const b=M[vis];if(!TESTE&&!S.tem.includes(vis)){if(S.din<b[6]){$('go').textContent='Falta grana: faça missões';return}S.din-=b[6];S.tem.push(vis);S.ext.unshift(`Compra ${b[0]} -R$ ${b[6]}`);save();garagem();return}
 S.m=vis;save();som();nRasp=0;semPlaca=false;tombo=lat=latv=0;raspando=false;garagem();jogando=true;P.v=P.g=gv=0;queda=false;if(montado){montado=false}H.x=P.x+2;H.z=P.z;H.v=0;H.h=P.h;$('dir').classList.remove('moto');for(const k in K)K[k]=0;$('bE').textContent='🏍 Subir';$('bA').textContent='ANDAR';$('bB').textContent='VOLTAR';$('bG').textContent='CORRER';$('menu').hidden=true;$('jogo').hidden=false;P.mar=1;P.preso=false;aplica();fala('Abra o 📱: missões e 💃 Molejo')};
 $('bM').onclick=()=>{jogando=false;P.g=gv=P.inc=acel=0;queda=false;mis=null;alvo.visible=false;$('jogo').hidden=true;$('menu').hidden=false;$('cel').hidden=true;vis=S.m;garagem()};
-$('bP').onclick=()=>celular('zap');$('bC').onclick=()=>{camP=(camP+1)%4;yaw=0;pit=camP===2?.5:.3;$('bC').textContent='📷 '+CAMS[camP];if(camP===3){livre.copy(cam.position);yaw=(montado?P.h:H.h);pit=.2}};$('bE').onclick=sobe;$('bH').onclick=()=>{som();bip(420,.4)};
+$('bP').onclick=()=>celular('zap');$('bC').onclick=()=>{camP=(camP+1)%4;yaw=0;pit=camP===2?.5:.3;$('bC').textContent='📷 '+CAMS[camP];if(camP===3){livre.copy(cam.position);yaw=(montado?P.h:H.h);pit=.2}};$('bE').onclick=sobe;
 const mm=$('mm').getContext('2d');
 const inicioEquilibrio=66*Math.PI/180;
 let equilibrioGrau=null; // null até o primeiro cruzamento de 66° da manobra
@@ -1001,7 +1001,7 @@ function denunciar(vitima){
  const local=vitima.raiz.position;
  for(const p of lista){
   const pos=p.raiz.position;
-  if(p===vitima||p.semCelular||p.ligacao||p.recuperando||pos.distanceToSquared(local)>100||!livre(pos,local))continue;
+  if(p===vitima||p.semCelular||p.ligacao||p.recuperando||pos.distanceToSquared(local)>30*30||!livre(pos,local))continue;
   p.ligacao={t:0,h:p.raiz.rotation.y,olha:Math.atan2(local.x-pos.x,local.z-pos.z),antes:acao(p.tempo%32,p.baixo)};
   p.raiz.visible=true;p.corpo.geometry=pele.todo.geometry;
   if(!contato190&&!esperaRocam)contato190=2.35;
@@ -1759,6 +1759,7 @@ const eu=montado?P:H;mundo(camP===3?livre.x:eu.x,camP===3?livre.z:eu.z,vivos.siz
 bike.position.set(P.x,0,P.z);bike.rotation.set(0,P.h,0);
 const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(sentado0?(P.g>.12?S.mg:S.mc):0,dt);
 U.tomba.rotation.z=tombo>0?-ladoT*1.3*Math.min(1,(1.6-tombo)*3,tombo*3):(sentado0?P.inc*.7-(P.g>.2?lat*.3:0):P.inc);U.tomba.rotation.y=sentado0&&mj.ginga||0;U.pivo.rotation.x=-P.g;U.corpo.position.y=(sentado0?sus.y:0);U.corpo.rotation.x=sentado0?sus.p:0;
+apoiarPlaca(U);
 if(U.mesa){
  // Mantém o giro visual em velocidade sem alterar a trajetória.
  const limite=(fit===ajuste18?35:30)*Math.PI/180;
@@ -1804,7 +1805,7 @@ $('extra').insertAdjacentHTML('beforeend','<button id="bT">🏍 Motos</button><b
 {const b=$('bEm'),solta=()=>K.E=0;b.onpointerdown=e=>{e.preventDefault();K.E=1};b.onpointerup=b.onpointercancel=b.onpointerleave=solta;b.oncontextmenu=e=>e.preventDefault()}
 function passa(d){P.mar=Math.max(1,Math.min(6,P.mar+d));bip(90,.06)}
 for(const[id,d]of[['bUp',1],['bDn',-1]]){$(id).textContent=d>0?'▲ MARCHA':'▼ MARCHA';$(id).onpointerdown=e=>{e.preventDefault();passa(d)}}
-const OPC=[['bG','GRAU'],['bK','CORTE'],['bH','Buzina'],['bC','Câmera'],['bP','Celular'],['bE','Descer da moto']];
+const OPC=[['bG','GRAU'],['bK','CORTE'],['bC','Câmera'],['bP','Celular'],['bE','Descer da moto']];
 function aplica(){for(const[id]of OPC)$(id).style.display=S.cfg.off[id]&&(id!=='bE'||montado)?'none':'';for(const id of['emb','mar'])$(id).style.display=!S.cfg.auto&&montado?'flex':'none'}
 function abre(tipo){const p=$('painel');for(const k in K)K[k]=0;p.hidden=false;
 p.innerHTML='<button data-x="1">✕ Fechar</button>'+(tipo==='motos'?M.map((m,i)=>`<button data-m="${i}" class="${i===S.m?'on':''}">${TESTE||S.tem.includes(i)?'':'🔒 '}${m[0]} · ${m[4]} km/h</button>`).join(''):
@@ -1985,18 +1986,50 @@ U.corpo.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;for(let k=o;k&&k!==U.c
 p=p||V3(0,.85,U.fit.zr-.25);p.x=0;return{g:angulo(U,p.y,p.z),p}}
 function angulo(U,y,z){const dy=y-U.fit.r,dz=z-U.fit.zr,h=Math.hypot(dy,dz);return Math.min(1.8,Math.atan2(dy,-dz)+Math.asin(Math.min(1,U.fit.r/h)))}
 function toque(){const U=bike.userData;if(!U.rab){const rx=U.pivo.rotation.x,rz=U.tomba.rotation.z,cy=U.corpo.position.y,cx=U.corpo.rotation.x;U.pivo.rotation.x=U.tomba.rotation.z=U.corpo.position.y=U.corpo.rotation.x=0;
-U.rab=acha(U);const pl=new T.Mesh(box(.2,.14,.012),new T.MeshStandardMaterial({map:placaTex}));pl.position.set(0,U.rab.p.y-.12,U.rab.p.z-.1);pl.rotation.x=.6;const ha=new T.Mesh(box(.04,.025,.17),mat(0x111111));ha.position.set(0,.06,.05);pl.add(ha);U.corpo.add(pl);U.placa=pl;
-const y=pl.position.y-.07,z=pl.position.z,dy=y-U.fit.r,dz=z-U.fit.zr;U.tp={g:Math.atan2(dy,-dz)+Math.asin(Math.min(1,U.fit.r/Math.hypot(dy,dz))),p:V3(0,y,z),placa:true};
+U.rab=acha(U);const pl=new T.Mesh(box(.2,.14,.012),new T.MeshStandardMaterial({map:placaTex}));pl.position.set(0,U.rab.p.y-.12,U.rab.p.z-.1);pl.rotation.x=.6;const ha=new T.Mesh(box(.04,.025,.17),mat(0x111111));ha.position.set(0,.06,.05);pl.add(ha);U.corpo.add(pl);U.placa=pl;U.origemPlaca=pl.position.clone();
+// O primeiro canto a tocar o chão define o limite do grau.
+pl.updateMatrix();
+U.tp={g:Infinity};
+for(const y of [-.07,.07])for(const z of [-.006,.006]){
+ const p=V3(0,y,z).applyMatrix4(pl.matrix),g=angulo(U,p.y,p.z);
+ if(g<U.tp.g)U.tp={g,p,placa:true};
+}
 U.pivo.rotation.x=rx;U.tomba.rotation.z=rz;U.corpo.position.y=cy;U.corpo.rotation.x=cx;if(semPlaca)U.corpo.remove(pl)}
 return !semPlaca&&U.tp.g<U.rab.g?U.tp:U.rab}
-let solta=null,vq=0;
-function cai(){const U=bike.userData;semPlaca=true;if(solta)sc.remove(solta);solta=U.placa;bike.updateMatrixWorld(true);sc.attach(solta);vq=0;fala('🔩 A placa caiu! Agora é na rabeta.')}
+const caixaPlaca=new T.Box3(),centroPlaca=V3(0,0,0);
+function pisoPlaca(pl){
+ pl.updateWorldMatrix(true,true);
+ caixaPlaca.setFromObject(pl);
+ const {min,max}=caixaPlaca;
+ return .006+Math.max(chaoEm(min.x,min.z),chaoEm(min.x,max.z),chaoEm(max.x,min.z),chaoEm(max.x,max.z));
+}
+function apoiarPlaca(U){
+ const pl=U.placa;
+ if(!pl||pl.parent!==U.corpo)return;
+ pl.position.copy(U.origemPlaca);
+ const falta=pisoPlaca(pl)-caixaPlaca.min.y;
+ if(falta>0){
+  centroPlaca.setFromMatrixPosition(pl.matrixWorld);centroPlaca.y+=falta;
+  pl.position.copy(U.corpo.worldToLocal(centroPlaca));
+  pl.updateMatrixWorld(true);
+ }
+}
+let solta=null,vq=0,noPiso=false;
+function cai(){const U=bike.userData;semPlaca=true;if(solta)sc.remove(solta);solta=U.placa;bike.updateMatrixWorld(true);sc.attach(solta);vq=0;noPiso=false;fala('🔩 A placa caiu! Agora é na rabeta.')}
 const NM=500,marcas=new T.InstancedMesh(new T.PlaneGeometry(.09,.45).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x0a0a0a,transparent:true,opacity:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}),NM),mt=new T.Object3D();marcas.count=0;marcas.frustumCulled=false;sc.add(marcas);let im=0,ult=V3(0,0,0);
-function raspa(){if(solta&&solta.position.y>.02){vq-=9.8*.016;solta.position.y=Math.max(.02,solta.position.y+vq*.016);solta.rotation.x+=.2;if(solta.position.y<=.02)solta.rotation.set(-Math.PI/2,0,P.h)}
+function raspa(dt){
+if(solta&&!noPiso){
+ vq-=9.8*dt;solta.position.y+=vq*dt;solta.rotation.x+=12*dt;
+ if(pisoPlaca(solta)>=caixaPlaca.min.y){
+  solta.rotation.set(-Math.PI/2,0,P.h);
+  solta.position.y+=pisoPlaca(solta)-caixaPlaca.min.y;
+  noPiso=true;
+ }
+}
 if(!raspando||!jogando||!montado)return;const U=bike.userData,c=toque().p,dy=c.y-U.fit.r,dz=c.z-U.fit.zr,w=bike.localToWorld(V3(0,.03,U.fit.zr-dy*Math.sin(P.g)+dz*Math.cos(P.g)));
 const bx=-Math.sin(P.h),bz=-Math.cos(P.h);for(let k=0;k<4;k++)faisca.nasce(w,bx*(2+Math.random()*5)+rd()*2,Math.random()*1.8,bz*(2+Math.random()*5)+rd()*2);
 if(ult.distanceTo(w)>.3){ult.copy(w);mt.position.set(w.x,.015,w.z);mt.rotation.y=P.h;mt.updateMatrix();marcas.setMatrixAt(im,mt.matrix);im=(im+1)%NM;marcas.count=Math.min(NM,marcas.count+1);marcas.instanceMatrix.needsUpdate=true}}
-function particulas(dt,cortando){raspa();acc+=dt;if(jogando&&montado&&acc>.04){acc=0;bike.localToWorld(tmp.set(.16,.55,-.85));const bx=-Math.sin(P.h),bz=-Math.cos(P.h);
+function particulas(dt,cortando){raspa(dt);acc+=dt;if(jogando&&montado&&acc>.04){acc=0;bike.localToWorld(tmp.set(.16,.55,-.85));const bx=-Math.sin(P.h),bz=-Math.cos(P.h);
 if(K.A||cortando)fumaca.nasce(tmp,bx*1.5+rd()*.4,.35+rd()*.2,bz*1.5+rd()*.4);
 if(cortando||P.preso)for(let k=0;k<3;k++)faisca.nasce(tmp,bx*(3+Math.random()*3)+rd(),rd()*1.5,bz*(3+Math.random()*3)+rd())}
 if(Math.random()<.5){tmp.set(cam.position.x+rd()*16,.3+Math.random()*4,cam.position.z+rd()*16);poeira.nasce(tmp,rd()*.3,rd()*.15,rd()*.3)}
