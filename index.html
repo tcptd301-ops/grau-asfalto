@@ -68,8 +68,12 @@ const base=new T.BoxGeometry(1,1,1).toNonIndexed(),vivos=new Map();
 const hash=(a,b)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor(n)};
 const zona=(i,j)=>i>=1&&i<=8&&j>=-4&&j<4?0:i>-4&&i<1&&j>-4&&j<4?1:hash(Math.floor(i/7),Math.floor(j/7))*4|0;
 const ZONAS=['Favela','Centro','Bairro','Estrada no mato'];
-function cria(i,j){const lotes={},caixas=[],cx=i*80+40,cz=j*80+40,z=zona(i,j);let n=0;const r=()=>hash(i*13+ ++n,j*7+n*3);
-function bl(m,x,y,zz,w,h,d){const l=lotes[m]||(lotes[m]={p:[],n:[],u:[]}),P0=base.attributes.position.array,N=base.attributes.normal.array,U=base.attributes.uv.array;
+function cria(i,j){const lotes={},caixas=[],passagens=[],cx=i*80+40,cz=j*80+40,z=zona(i,j);let n=0;const r=()=>hash(i*13+ ++n,j*7+n*3);
+function bl(m,x,y,zz,w,h,d){
+ // Guarda apenas volumes suspensos na faixa de altura dos pedestres.
+ const vao=y-h/2;
+ if(vao>1.3&&vao<2.1)passagens.push({x,z:zz,rx:w/2,rz:d/2,vao});
+ const l=lotes[m]||(lotes[m]={p:[],n:[],u:[]}),P0=base.attributes.position.array,N=base.attributes.normal.array,U=base.attributes.uv.array;
 for(let k=0;k<36;k++){l.p.push(P0[k*3]*w+x,P0[k*3+1]*h+y,P0[k*3+2]*d+zz);l.n.push(N[k*3],N[k*3+1],N[k*3+2]);l.u.push(U[k*2]*Math.max(w,d)/9,U[k*2+1]*h/9)}}
 const casa=(m,x,zz,w,h,d)=>{bl(m,x,h/2,zz,w,h,d);caixas.push([x,zz,w/2,d/2])};
 const arvore=(x,zz)=>{casa('tronco',x,zz,.6,3,.6);bl('folha',x,4,zz,3.4,2.4,3.4);bl('folha',x,5.6,zz,2,1.4,2)};
@@ -82,7 +86,7 @@ if(z===3)for(let k=0;k<14;k++)arvore(cx+r()*58-29,cz+r()*58-29);
 for(let k=8;k<80;k+=12){bl('faixa',i*80,.03,j*80+k,.3,.02,5);bl('faixa',i*80+k,.03,j*80,5,.02,.3)}
 for(const[x,zz]of[[i*80+4,j*80+28],[i*80+52,j*80-4]]){bl('ferro',x,.05,zz,1.7,.06,1.7);for(let k=-3;k<4;k+=2)bl('laje',x+k*.2,.09,zz,.12,.02,1.3)}
 const g=new T.Group();for(const m in lotes){const l=lotes[m],ge=new T.BufferGeometry();for(const[nm,a,t]of[['position',l.p,3],['normal',l.n,3],['uv',l.u,2]])ge.setAttribute(nm,new T.Float32BufferAttribute(a,t));const o=new T.Mesh(ge,X[m]);o.matrixAutoUpdate=false;g.add(o)}
-g.matrixAutoUpdate=false;sc.add(g);vivos.set(i+','+j,{g,caixas,i,j})}
+g.matrixAutoUpdate=false;sc.add(g);vivos.set(i+','+j,{g,caixas,i,j,passagens})}
 let quadraX,quadraZ;
 function mundo(x,z,max){const I=Math.floor(x/80),J=Math.floor(z/80);
 chao.position.set(Math.round(x/80)*80,0,Math.round(z/80)*80);
@@ -626,10 +630,12 @@ function membro(b,[a,j,f],destino,polo,orientacao){
 }
 const suave=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 const janela=(t,inicio,fim,r)=>suave((t-inicio)/r)*suave((fim-t)/r);
-function acao(t){
- // O pedestre desacelera antes de se abaixar e se levanta antes de correr.
- const corre=janela(t,2,9,1),baixo=janela(t,11,17,.7),quieto=janela(t,10.4,14,.6);
- const le=janela(t,19,29,.8);
+const pausa=t=>janela(t,10.4,14,.6);
+function acao(t,baixo=0){
+ const livre=1-baixo;
+ const corre=janela(t,2,9,1)*livre,le=janela(t,19,29,.8)*livre;
+ // A pausa é em pé e fica suspensa durante a travessia.
+ const quieto=baixo>0?0:pausa(t);
  const v=(1.42+corre*2.25-.62*baixo-.28*le)*(1-quieto);
  return {corre,baixo,le,v};
 }
@@ -715,10 +721,10 @@ const campo=new T.Frustum(),matriz=new T.Matrix4(),esfera=new T.Sphere(V3(0,0,0)
 const lista=estilos.map((_,i)=>pessoa(i));
 const tau=2*Math.PI;
 // Percurso ao redor da quadra com curvas tangentes. Faixas separadas por sentido.
-function rua(p,x,z,dt){
+function trajeto(p,x,z,dist,ponto){
  const sentido=p.id%2?1:-1,r=sentido>0?3.75:4.65;
  const reta=60,trecho=reta+r*Math.PI/2;
- const s=((p.dist*sentido)%(4*trecho)+4*trecho)%(4*trecho);
+ const s=((dist*sentido)%(4*trecho)+4*trecho)%(4*trecho);
  const k=Math.floor(s/trecho),u=s-k*trecho,a=Math.max(0,u-reta)/r;
  let dx=-30+Math.min(reta,u)+r*Math.sin(a),dz=-30-r*Math.cos(a);
  for(let i=0;i<k;i++)[dx,dz]=[-dz,dx];
@@ -726,6 +732,31 @@ function rua(p,x,z,dt){
  const px=40+dx+80*Math.round((x-40-dx)/80),pz=40+dz+80*Math.round((z-40-dz)/80);
  const rumo=Math.PI/2-k*Math.PI/2-a+(sentido<0?Math.PI:0);
  const frenteX=Math.sin(rumo),frenteZ=Math.cos(rumo);
+ ponto.set(px+frenteZ*p.desvio,0,pz-frenteX*p.desvio);
+ return rumo;
+}
+const tetos=[],amostra=V3(0,0,0);
+function agachamento(p,x,z){
+ if(!tetos.length)return 0;
+ const altura=1.85*p.escala,agachado=1.51*p.escala;
+ // Antecipação e saída seguem a curva da rua, inclusive nas esquinas.
+ let nivel=0;
+ for(const teto of tetos){
+  if(teto.vao>=altura||teto.vao<agachado)continue;
+  for(let i=-9;i<=12;i++){
+   const d=i*.1;
+   trajeto(p,x,z,p.dist+d,amostra);
+   if(Math.abs(amostra.x-teto.x)>teto.rx+.20||Math.abs(amostra.z-teto.z)>teto.rz+.20)continue;
+   nivel=Math.max(nivel,suave(1-Math.max(0,d-.42,-d-.12)/.72));
+   if(nivel===1)return 1;
+  }
+ }
+ return nivel;
+}
+function rua(p,x,z,dt){
+ const rumo=trajeto(p,x,z,p.dist,amostra),sentido=p.id%2?1:-1;
+ const frenteX=Math.sin(rumo),frenteZ=Math.cos(rumo);
+ const px=amostra.x-frenteZ*p.desvio,pz=amostra.z+frenteX*p.desvio;
  // Abre espaço pelo lado da rua, sem empurrar o jogador ou alterar a moto.
  const jogador=montado?P:H;
  const dxJ=jogador.x-px,dzJ=jogador.z-pz;
@@ -746,10 +777,18 @@ function atualizar(dt){
   cam.updateMatrixWorld();
   campo.setFromProjectionMatrix(matriz.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
  }
+ tetos.length=0;
+ if(jogando)for(const q of vivos.values()){
+  if(q.passagens?.length)for(const teto of q.passagens)
+   if(Math.abs(teto.x-x)<42+teto.rx&&Math.abs(teto.z-z)<42+teto.rz)tetos.push(teto);
+ }
  for(const p of lista){
   if(!jogando){p.raiz.visible=false;continue}
   p.tempo+=dt;
-  const t=p.tempo%32,m=acao(t);
+  const t=p.tempo%32;
+  const parado=!p.baixo&&pausa(t)===1;
+  p.baixo=parado?0:agachamento(p,x,z);
+  const m=acao(t,p.baixo);
   const avanco=dt*m.v*p.escala;
   p.dist+=avanco;
   p.fase=(p.fase+tau*avanco/(p.escala*(1.36+.98*m.corre-.55*m.baixo)))%tau;
