@@ -416,8 +416,8 @@ S.m=vis;save();som();nRasp=0;semPlaca=false;tombo=lat=latv=0;raspando=false;gara
 $('bM').onclick=()=>{jogando=false;P.g=gv=P.inc=acel=0;queda=false;mis=null;alvo.visible=false;$('jogo').hidden=true;$('menu').hidden=false;$('cel').hidden=true;vis=S.m;garagem()};
 $('bP').onclick=()=>celular('zap');$('bC').onclick=()=>{camP=(camP+1)%4;yaw=0;pit=camP===2?.5:.3;$('bC').textContent='📷 '+CAMS[camP];if(camP===3){livre.copy(cam.position);yaw=(montado?P.h:H.h);pit=.2}};$('bE').onclick=sobe;$('bH').onclick=()=>{som();bip(420,.4)};
 const mm=$('mm').getContext('2d');
-const inicioEquilibrio=70*Math.PI/180;
-let equilibrioGrau=null; // null até o primeiro cruzamento de 70° da manobra
+const inicioEquilibrio=66*Math.PI/180;
+let equilibrioGrau=null; // null até o primeiro cruzamento de 66° da manobra
 function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda)&&!(embT>.12),B=!l&&K.B,vira=l?0:(K.L?1:0)-(K.R?1:0);const lim=max*P.mar/6;
 if(montado){const v0=P.v,h0=P.h,g0=P.g,gv0=gv;
 // motor com arrasto do ar, freio motor e freio
@@ -440,7 +440,7 @@ if(equilibrioGrau&&!puxando){
 const gravidade=1.7*Math.max(.45,Math.cos(P.g*1.25));
 // Ao soltar o grau, reduz o impulso residual e acelera o retorno da frente.
 if(!puxando&&gv>0)gv*=Math.exp(-14*dt);
-gv+=((puxando?6.5:0)-gravidade-(!puxando&&P.g>0?5.8:0)-(P.v<3?4:0)-(B?4:0))*dt;
+gv+=((puxando?7.3:0)-gravidade-(!puxando&&P.g>0?5.8:0)-(P.v<3?4:0)-(B?4:0))*dt;
 gv*=1-dt*2.2;P.g+=gv*dt;
 if(P.g<=0){P.g=0;gv=Math.max(0,gv)}
 }
