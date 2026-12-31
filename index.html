@@ -304,24 +304,39 @@ const partesDirecao=new WeakMap();
 function direcao(moto,modelo,ktm){
  const u=moto.userData,geo=modelo.geometry;
  if(!partesDirecao.has(geo)){
-  const ix=geo.index.array,fixo=[],movel=[];
+  const ix=geo.index.array,fixo=[],movel=[],suporte=[];
+  // Porta-placa e setas da ADV, separados do quadro original.
+  const separar=i=>{
+   if(ktm&&((i>=16449&&i<18381)||(i>=136596&&i<138756)||(i>=140076&&i<142353)))suporte.push(ix[i]);
+   else fixo.push(ix[i]);
+  };
   let inicio=0;
   for(const [a,b] of ktm?indicesKTM:indicesBMW){
-   for(let i=inicio;i<a;i++)fixo.push(ix[i]);
+   for(let i=inicio;i<a;i++)separar(i);
    for(let i=a;i<b;i++)movel.push(ix[i]);
    inicio=b;
   }
-  for(let i=inicio;i<ix.length;i++)fixo.push(ix[i]);
-  partesDirecao.set(geo,[fixo,movel].map(ids=>{
+  for(let i=inicio;i<ix.length;i++)separar(i);
+  partesDirecao.set(geo,[fixo,movel,suporte].map(ids=>{
    const g=new T.BufferGeometry();
    for(const nome in geo.attributes)g.setAttribute(nome,geo.attributes[nome]);
-   g.setIndex(ids);return g;
+   if(ids===suporte&&ktm){
+    for(const nome in geo.attributes){
+     const a=geo.attributes[nome],n=a.itemSize,data=new Float32Array(ids.length*n);
+     ids.forEach((id,i)=>{data[i*n]=a.getX(id);data[i*n+1]=a.getY(id);if(n===3)data[i*n+2]=a.getZ(id)});
+     g.setAttribute(nome,new T.BufferAttribute(data,n));
+    }
+   }else g.setIndex(ids);return g;
   }));
  }
- const [fixo,movel]=partesDirecao.get(geo);
+ const [fixo,movel,suporte]=partesDirecao.get(geo);
  modelo.geometry=fixo;
  const mesa=u.mesa=new T.Group(),barra=modelo.clone();
  barra.geometry=movel;
+ if(ktm){
+  const base=u.suporte=modelo.clone();
+  base.geometry=suporte;modelo.parent.add(base);
+ }
  mesa.position.set(0,ktm?1.15:.97,ktm?.582:.465);
  barra.position.sub(mesa.position);mesa.add(barra);u.corpo.add(mesa);
  return moto;
@@ -383,7 +398,8 @@ function moto18(){
  manopla=new T.Group();ponteiro=new T.Group();
  const corpo=pecas18[2].clone(),g=monta(ajuste18,rodas,[corpo]);
  g.userData.tft=painelTFT(g.userData.corpo,true);
- return direcao(g,corpo,true);
+ direcao(g,corpo,true);
+ return g;
 }
 function moto(i){if(i===id18)return moto18();if(usaBMW(i))return motoBMW();const[,tipo,cil,,,,,cor]=M[i],g=new T.Group(),pin=mat(cor,{metalness:.6,roughness:.25}),preto=mat(0x141414),cromo=mat(0xcfd3d8,{metalness:.95,roughness:.18});rodas=[];
 const tubo=(a,b,r,m,pai=g)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),o=mesh(new T.CylinderGeometry(r,r,d.length(),10),m,0,0,0,pai);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o};
@@ -481,7 +497,7 @@ function atritoPlaca(ativo){
  }
  const carga=Math.min(1,P.v/16);
  metalPlaca.src.playbackRate.setTargetAtTime(.6+carga,AC.currentTime,.05);
- metalPlaca.g.gain.setTargetAtTime((semPlaca ? .5 : 1)*(.14+.22*carga),AC.currentTime,.02);
+ metalPlaca.g.gain.setTargetAtTime((.14+.22*carga),AC.currentTime,.02);
 }
 function ronco(on){if(!AC)return;atritoPlaca(on&&raspando&&!cenaRoubo);const bmw=usaBMW(S.m);
 if(bmw&&!s1k){s1k=criaS1000(AC.sampleRate);const no=AC.createScriptProcessor(1024,1,1);no.onaudioprocess=e=>s1k.gera(e.outputBuffer.getChannelData(0));s1kVol=AC.createGain();s1kVol.gain.value=0;no.connect(s1kVol);s1kVol.connect(AC.destination);s1k.no=no}
@@ -619,10 +635,9 @@ if(g0<inicioEquilibrio&&P.g>=inicioEquilibrio&&!queda){
 }
 raspando=tombo<=0&&P.g>=lim2-1e-6&&P.v>.5;
 if(raspando){
- if(tq.placa){
   // Atrito líquido sob aceleração, com mais resistência em alta velocidade.
   P.v=Math.max(0,Math.min(P.v,v0)-(1.35+.045*v0)*dt);
- }else P.v=Math.max(0,P.v-1.5*dt);
+
 }
 if(tombo<=0&&Math.max(g0,P.g)>.15&&Math.min(v0,P.v)<5/3.6){
  tombo=1.6;ladoT=Math.random()<.5?-1:1;queda=true;
@@ -636,7 +651,7 @@ if(tq.placa&&tempoAnterior<2-1e-8&&tRasp>=2-1e-8){
  if(++nRasp>=4){cai();tRasp=0;raspando=false}
  else fala(`Raspada de 2 s: ${nRasp}/4`);
 }
-if(tRasp>=(tq.placa?4:10)-1e-8){
+if(tRasp>=4-1e-8){
  tombo=1.6;ladoT=Math.random()<.5?-1:1;tRasp=lat=latv=0;raspando=false;
  fala('💥 Caiu! Raspou tempo demais.');bip(60,.5)
 }
@@ -2069,12 +2084,14 @@ const fumaca=sistema(120,0xbfc3c8,.22),faisca=sistema(60,0xff8a1f,.07,true),poei
 const rd=()=>Math.random()-.5;
 // rabeta e placa: acha o ponto mais baixo da traseira de cada moto
 const placaTex=tex(256,(g,w)=>{g.fillStyle='#fff';g.fillRect(0,0,w,w);g.fillStyle='#039';g.fillRect(0,0,w,60);g.fillStyle='#fff';g.font='bold 34px Arial';g.fillText('BRASIL',60,42);g.fillStyle='#111';g.font='bold 62px Arial';g.fillText('GRU2A26',4,170)});
-function acha(U){bike.updateMatrixWorld(true);const inv=bike.matrixWorld.clone().invert(),v=new T.Vector3();let p=null;
-U.corpo.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;for(let k=o;k&&k!==U.corpo;k=k.parent)if(k===heroi)return;const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);if(v.y>.74*(U.fit===ajuste18?escala18:1)&&v.z<U.fit.zr+.3&&(!p||v.z<p.z))p=v.clone()}});
+function acha(U,semBase=false){bike.updateMatrixWorld(true);const inv=bike.matrixWorld.clone().invert(),v=new T.Vector3();let p=null;
+U.corpo.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh)return;for(let k=o;k&&k!==U.corpo;k=k.parent)if(k===heroi)return;if(semBase&&o===U.suporte)return;
+const a=o.geometry.attributes.position,idx=semBase?o.geometry.index:null;
+for(let i=0;i<(idx?idx.count:a.count);i++){v.fromBufferAttribute(a,idx?idx.getX(i):i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);if(v.y>.74*(U.fit===ajuste18?escala18:1)&&v.z<U.fit.zr+.3&&(!p||v.z<p.z))p=v.clone()}});
 p=p||V3(0,.85,U.fit.zr-.25);p.x=0;return{g:angulo(U,p.y,p.z),p}}
 function angulo(U,y,z){const dy=y-U.fit.r,dz=z-U.fit.zr,h=Math.hypot(dy,dz);return Math.min(1.8,Math.atan2(dy,-dz)+Math.asin(Math.min(1,U.fit.r/h)))}
 function toque(){const U=bike.userData;if(!U.rab){const rx=U.pivo.rotation.x,rz=U.tomba.rotation.z,cy=U.corpo.position.y,cx=U.corpo.rotation.x;U.pivo.rotation.x=U.tomba.rotation.z=U.corpo.position.y=U.corpo.rotation.x=0;
-U.rab=acha(U);const pl=new T.Mesh(box(.2,.14,.012),new T.MeshStandardMaterial({map:placaTex}));pl.position.set(0,U.rab.p.y-.12,U.rab.p.z-.1);pl.rotation.x=.6;const ha=new T.Mesh(box(.04,.025,.17),mat(0x111111));ha.position.set(0,.06,.05);pl.add(ha);U.corpo.add(pl);U.placa=pl;U.origemPlaca=pl.position.clone();
+U.rab=acha(U);if(U.suporte)U.rabLivre=acha(U,true);const pl=new T.Mesh(box(.2,.14,.012),new T.MeshStandardMaterial({map:placaTex}));pl.position.set(0,U.rab.p.y-.12,U.rab.p.z-.1);pl.rotation.x=.6;const ha=new T.Mesh(box(.04,.025,.17),mat(0x111111));ha.position.set(0,.06,.05);if(U.suporte){ha.scale.z=.26;ha.position.set(0,.05,-.02)}pl.add(ha);U.corpo.add(pl);U.placa=pl;U.origemPlaca=pl.position.clone();
 // O primeiro canto a tocar o chão define o limite do grau.
 // Folga para equilibrar a 69° mesmo nas motos de rabeta longa.
 const angMin=76*Math.PI/180;
@@ -2090,7 +2107,7 @@ for(const y of [-.07,.07])for(const z of [-.006,.006]){
  const p=V3(0,y,z).applyMatrix4(pl.matrix),g=angulo(U,p.y,p.z);
  if(g<U.tp.g)U.tp={g,p,placa:true};
 }
-U.pivo.rotation.x=rx;U.tomba.rotation.z=rz;U.corpo.position.y=cy;U.corpo.rotation.x=cx;if(semPlaca)U.corpo.remove(pl)}
+U.pivo.rotation.x=rx;U.tomba.rotation.z=rz;U.corpo.position.y=cy;U.corpo.rotation.x=cx;if(semPlaca){U.corpo.remove(pl);if(U.suporte){U.suporte.parent.remove(U.suporte);U.rab=U.rabLivre}}}
 return !semPlaca&&U.tp.g<U.rab.g?U.tp:U.rab}
 const caixaPlaca=new T.Box3(),centroPlaca=V3(0,0,0);
 function pisoPlaca(pl){
@@ -2117,6 +2134,10 @@ function cai(){
  if(solta)sc.remove(solta);
  solta=U.placa;
  bike.updateMatrixWorld(true);sc.attach(solta);
+ if(U.suporte){
+  solta.attach(U.suporte);
+  U.rab=U.rabLivre;
+ }
  rumoPl=P.h;quiques=0;noPiso=false;
  const frente=Math.min(9,P.v*.58),lado=2.7;
  vxPl=frente*Math.sin(P.h)+lado*Math.cos(P.h);
@@ -2125,7 +2146,26 @@ function cai(){
  fala('🔩 A placa caiu! Agora é na rabeta.')
 }
 const NM=500,marcas=new T.InstancedMesh(new T.PlaneGeometry(.09,.45).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x0a0a0a,transparent:true,opacity:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}),NM),mt=new T.Object3D();marcas.count=0;marcas.frustumCulled=false;sc.add(marcas);let im=0,ult=V3(0,0,0);
+const texturaChama=tex(128,g=>{
+ const halo=g.createRadialGradient(64,86,2,64,86,55);
+ halo.addColorStop(0,'#ffaf22');halo.addColorStop(1,'rgba(255,64,0,0)');
+ g.fillStyle=halo;g.fillRect(0,0,128,128);
+ const cor=g.createLinearGradient(0,110,0,6);
+ ['#fffce0','#ffdd44','#ff7204','#ff3600','rgba(255,50,0,0)'].forEach((c,i)=>cor.addColorStop(i/4,c));
+ g.fillStyle=cor;g.beginPath();g.moveTo(64,114);
+ g.bezierCurveTo(18,108,45,68,40,53);g.lineTo(54,66);
+ g.bezierCurveTo(47,40,79,29,67,4);g.bezierCurveTo(99,38,69,52,83,77);
+ g.lineTo(94,60);g.bezierCurveTo(92,83,110,104,64,114);g.fill();
+});
+const fogo=new T.Group();fogo.name='FogoRabeta';fogo.visible=false;sc.add(fogo);
+for(let i=0;i<9;i++){
+ const f=new T.Sprite(new T.SpriteMaterial({map:texturaChama,transparent:true,depthWrite:false,fog:false}));
+ fogo.add(f);
+}
+let tempoFogo=0;
 function raspa(dt){
+ fogo.visible=!!(semPlaca&&raspando&&jogando&&montado);
+ tempoFogo+=dt;
 for(let resto=dt;solta&&!noPiso&&resto>0;){
  const h=Math.min(resto,1/120);resto-=h;
  solta.position.x+=vxPl*h;solta.position.z+=vzPl*h;
@@ -2149,7 +2189,19 @@ for(let resto=dt;solta&&!noPiso&&resto>0;){
  solta.updateMatrixWorld(true);
 }
 if(!raspando||!jogando||!montado)return;const U=bike.userData,c=toque().p,dy=c.y-U.fit.r,dz=c.z-U.fit.zr,w=bike.localToWorld(V3(0,.03,U.fit.zr-dy*Math.sin(P.g)+dz*Math.cos(P.g)));
-const bx=-Math.sin(P.h),bz=-Math.cos(P.h);for(let k=0;k<4;k++)faisca.nasce(w,bx*(2+Math.random()*5)+rd()*2,Math.random()*1.8,bz*(2+Math.random()*5)+rd()*2);
+const bx=-Math.sin(P.h),bz=-Math.cos(P.h);if(fogo.visible){
+ const piso=chaoEm(w.x,w.z);
+ fogo.position.set(w.x,piso+.008,w.z);
+ fogo.children.forEach((f,i)=>{
+  const t=(tempoFogo*7+i*.618)%1,dist=i===0?0:t*Math.min(.52,.12+.021*P.v);
+  const lado=.055*Math.sin(13*i+tempoFogo*13);
+  const altura=(i===0?.19:.155*(1-t))*(1+.24*Math.sin(tempoFogo*47+i*5));
+  f.position.set(bx*dist+bz*lado,.37*altura+dist*.15,bz*dist-bx*lado);
+  f.scale.set(altura*.92,altura,1);f.material.opacity=i===0?1:1-t*t;
+  f.material.rotation=.34*Math.sin(i+tempoFogo*23);
+ });
+}
+for(let k=0;k<4;k++)faisca.nasce(w,bx*(2+Math.random()*5)+rd()*2,Math.random()*1.8,bz*(2+Math.random()*5)+rd()*2);
 if(ult.distanceTo(w)>.3){ult.copy(w);mt.position.set(w.x,.015,w.z);mt.rotation.y=P.h;mt.updateMatrix();marcas.setMatrixAt(im,mt.matrix);im=(im+1)%NM;marcas.count=Math.min(NM,marcas.count+1);marcas.instanceMatrix.needsUpdate=true}}
 function particulas(dt,cortando){raspa(dt);acc+=dt;if(jogando&&montado&&acc>.04){acc=0;bike.localToWorld(tmp.set(.16,.55,-.85));const bx=-Math.sin(P.h),bz=-Math.cos(P.h);
 if(K.A||cortando)fumaca.nasce(tmp,bx*1.5+rd()*.4,.35+rd()*.2,bz*1.5+rd()*.4);
