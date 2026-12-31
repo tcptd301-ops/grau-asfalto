@@ -828,12 +828,50 @@ function passadaCorrida(f,pe,giro,mistura){
  return giro+(ler(3)-giro)*mistura;
 }
 const jogador={b:ossos,fase:0,tempo:0,id:0,olhar:0};
+const cicloCurto=2.4;
+const apoiosJogador=[[0,.31,.095,-.07,-cicloCurto,0,1],[.29,-.386,.11,.27,-cicloCurto,.45,4],[.43,-.571,.235,.94,0,1.6,3],[.59,-.313,.426,1.04,2.6,0,-2],[.78,.239,.301,.27,2.6,-1.1,-4],[.9,.433,.176,-.11,0,-1.35,0],[1,.31,.095,-.07,-cicloCurto,0,1]];
+const transicaoCorrida=ossos.map(()=>new T.Quaternion()),baseCorrida=V3(0,0,0);
+function correrJogador(f){
+ const a=f*tau;
+ const onda=Math.cos(2*a-1.65),torcao=Math.cos(a+.48),inclina=.16;
+ zera();
+ ossos[0].position.set(.018*Math.cos(a),.95-.032*onda,0).divideScalar(ALT);
+ rot(0,.06,-.085*torcao,.023*Math.sin(a));
+ rot(1,inclina*.48,.105*torcao,.016*Math.sin(a));
+ rot(2,inclina*.52-.06+.022*onda,.095*torcao,-.036*Math.sin(a));
+ rot(3,-inclina*.35,-.08*torcao);
+ rot(4,-inclina*.44-.017*onda,-.054*torcao);
+ for(let i=0;i<2;i++){
+  const u=(f+i*.5)%1,h=i?-1:1;
+  const keys=apoiosJogador;
+  let j=1;while(u>keys[j][0])j++;
+  const p=keys[j-1],q=keys[j],d=q[0]-p[0],x=(u-p[0])/d,w=x*x*(3-2*x);
+  const at=k=>p[k]*(1-w)+q[k]*w+d*x*(1-x)*((1-x)*p[k+3]-x*q[k+3]);
+  membro(ossos,PERNA[i],V3(h*.092,at(2),at(1)),V3(h*.105,0,1),QY(.045*h).multiply(QX(at(3))));
+  const swing=h*Math.cos(a+.56),br=BRACO[i];
+  rot(br[0],.21+.52*swing,0,-h*.105);
+  rot(br[1],(-1.31)+.21*swing,h*.12,-h*.12);
+  rot(br[2],.07,0,-h*.08);rot(br[3],0,0,-h*.91);
+  if(!i)ossos[PERS.b.length].rotation.z=-.91;
+ }
+}
 function animarJogador(vel,dt,baixo){
- const v=Math.abs(vel),corre=suave((v-3)/3)*(1-baixo);
+ const v=Math.abs(vel),corre=suave((v-3)/2.4)*(1-baixo);
  jogador.tempo+=dt;
  // A fase acompanha a distância, inclusive ao andar de costas.
- jogador.fase=((jogador.fase+tau*vel*dt/(1.36+.98*corre-.55*baixo))%tau+tau)%tau;
- poseCorpo(jogador,{v,corre,baixo,le:0},0);
+ jogador.fase=((jogador.fase+tau*vel*dt/(1.36+(cicloCurto-1.36)*corre-.55*baixo))%tau+tau)%tau;
+ // Sincroniza o apoio do mesmo pé na caminhada e na corrida.
+ if(corre<1){
+  poseCorpo(jogador,{v,corre:0,baixo,le:0},0);
+  if(!corre)return;
+  baseCorrida.copy(ossos[HIPS].position);
+  ossos.forEach((o,i)=>transicaoCorrida[i].copy(o.quaternion));
+ }
+ correrJogador((jogador.fase/tau+.25)%1);
+ if(corre<1){
+  ossos[HIPS].position.lerp(baseCorrida,1-corre);
+  ossos.forEach((o,i)=>o.quaternion.slerp(transicaoCorrida[i],1-corre));
+ }
 }
 function posar(p,m,t){
  const {le}=m,{id,b}=p,ar=Math.sin(p.tempo*1.85+id);
