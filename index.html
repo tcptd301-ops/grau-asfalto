@@ -171,14 +171,24 @@ poe(a,mira(BP[b].clone().sub(BP[a]),r0,E.clone().sub(S),pp));poe(b,mira(BP[c].cl
 // pose de pilotagem. acel = punho torcido (0..1), j = molejo do momento
 const semMolejo={x:0,y:0,z:0,roll:0,yaw:0,nod:0,chuteE:0,chuteD:0,tchau:0};
 let erroMao=0;
-function pilota(fit,acel,grau,curva,j=semMolejo){zera();const M2=v=>v.clone().divideScalar(ALT);
-let k=1;const quadril=()=>ossos[HIPS].position.copy(M2(V3(...fit.quadril).add(V3(0,-.12*(P.reb||0),.1*(P.reb||0))).add(V3(j.x,j.y,j.z).multiplyScalar(k))));quadril();
-const tronco=l=>{rot(HIPS,l*.35,j.yaw*k,j.roll*k*.25);rot(SPINE,l*.35,-j.yaw*k*.5+(j.vira||0)*.45,j.roll*k*.4);rot(CHEST,l*.3,-j.yaw*k*.7+(j.vira||0)*.55,j.roll*k*.35)};
+function pilota(fit,acel,grau,curva,j=semMolejo){zera();
+const viraMesa=bike.userData.mesa?.rotation.y||0;
+const alcanceExtra=Math.max(0,Math.abs(viraMesa)-.22);
+const ombros=Math.sign(viraMesa)*alcanceExtra;
+const M2=v=>v.clone().divideScalar(ALT);
+let k=1;const quadril=()=>ossos[HIPS].position.copy(M2(V3(...fit.quadril).add(V3(-ombros*.09,0,alcanceExtra*.16)).add(V3(0,-.12*(P.reb||0),.1*(P.reb||0))).add(V3(j.x,j.y,j.z).multiplyScalar(k))));quadril();
+const tronco=l=>{rot(HIPS,l*.35,j.yaw*k,j.roll*k*.25+ombros*.56);rot(SPINE,l*.35,-j.yaw*k*.5+ombros*.48+(j.vira||0)*.45,j.roll*k*.4);rot(CHEST,l*.3,-j.yaw*k*.7+ombros*.78+(j.vira||0)*.55,j.roll*k*.35)};
 // mão fechada em volta da manopla: orientação e posição do punho saem do eixo dela
 const garra=[1,-1].map((s,n)=>{const mao=BRACO[n][2],dedo=BRACO[n][3],d0=BP[dedo].clone().sub(BP[mao]).normalize(),p0=V3(-s,0,0);
 const a=V3(s*fit.eixo[0],fit.eixo[1],fit.eixo[2]).normalize(),giro=new T.Quaternion().setFromAxisAngle(a.x>0?a:a.clone().negate(),n?-acel*.95:0);
 const reto=V3(0,-.38,.92),d=reto.addScaledVector(a,-reto.dot(a)).normalize(),pm=d.clone().cross(a);if(pm.y>0)pm.negate();d.applyQuaternion(giro);pm.applyQuaternion(giro);
 const qm=mira(d0,p0,d,pm),G=V3(s*fit.G[0],fit.G[1],fit.G[2]),pega=d0.clone().multiplyScalar(.036).addScaledVector(p0,fit.raio/ALT+.008).multiplyScalar(ALT),w=G.clone().sub(pega.clone().applyQuaternion(qm));
+const mesa=bike.userData.mesa;
+if(mesa){
+ G.sub(mesa.position).applyQuaternion(mesa.quaternion).add(mesa.position);
+ qm.premultiply(mesa.quaternion);
+ w.copy(G).sub(pega.clone().applyQuaternion(qm));
+}
 return{d0,p0,pm,qm,w,G,pega}});
 // inclina o tronco só o necessário pra mão alcançar o guidão (busca contínua, sem pulos)
 const alc=(BP[5].distanceTo(BP[6])+BP[6].distanceTo(BP[7]))*.88;
@@ -258,10 +268,39 @@ if(fit===AJUSTE_BMW){const metal=mat(0x8a8f96,{metalness:.9,roughness:.35});
 for(const n of[-1,1]){const y=fit.pe[1]-.085,z=fit.pe[2]+.07;
 const barra=mesh(new T.CylinderGeometry(.018,.018,.17,10),metal,n*.19,y,z,corpo);barra.rotation.z=Math.PI/2;mesh(box(.03,.14,.045),metal,n*.11,y+.06,z-.02,corpo).rotation.x=-.3}}
 g.userData={tomba,pivo,corpo,fit};return g}
+// Intervalos de índices das manoplas, comandos e mesa nos dois modelos.
+const indicesBMW=[[0,546],[2664,3171],[8340,8736],[12096,12822],[13164,13332],[13635,13785],[14739,14985],[15108,15225],[15489,15603],[16245,16329],[16533,16695],[17079,17211],[18057,18189]];
+const indicesKTM=[[11310,14559],[51573,56190],[62493,66291],[76311,79905],[86532,90519]];
+const partesDirecao=new WeakMap();
+function direcao(moto,modelo,ktm){
+ const u=moto.userData,geo=modelo.geometry;
+ if(!partesDirecao.has(geo)){
+  const ix=geo.index.array,fixo=[],movel=[];
+  let inicio=0;
+  for(const [a,b] of ktm?indicesKTM:indicesBMW){
+   for(let i=inicio;i<a;i++)fixo.push(ix[i]);
+   for(let i=a;i<b;i++)movel.push(ix[i]);
+   inicio=b;
+  }
+  for(let i=inicio;i<ix.length;i++)fixo.push(ix[i]);
+  partesDirecao.set(geo,[fixo,movel].map(ids=>{
+   const g=new T.BufferGeometry();
+   for(const nome in geo.attributes)g.setAttribute(nome,geo.attributes[nome]);
+   g.setIndex(ids);return g;
+  }));
+ }
+ const [fixo,movel]=partesDirecao.get(geo);
+ modelo.geometry=fixo;
+ const mesa=u.mesa=new T.Group(),barra=modelo.clone();
+ barra.geometry=movel;
+ mesa.position.set(0,ktm?1.15:.97,ktm?.582:.465);
+ barra.position.sub(mesa.position);mesa.add(barra);u.corpo.add(mesa);
+ return moto;
+}
 function motoBMW(){const d=geoBMW();const peca=k=>{const o=new T.Mesh(d[k],d.m);o.castShadow=true;return o};rodas=[];
 for(const k of'tf'){const w=new T.Group();w.position.set(...BMW[k].c);w.add(peca(k));w.userData.r=BMW[k].c[1];rodas.push(w)}
 const c=new T.Group();manopla=new T.Group();carenagemInterna(c);{const vid=new T.Mesh(d.v,new T.MeshStandardMaterial({color:0x55646f,transparent:true,opacity:.32,roughness:.05,metalness:.6,side:T.DoubleSide,depthWrite:false}));vid.renderOrder=2;c.add(vid)}const tft=painelTFT(c);ponteiro=new T.Group();
-const g=monta(AJUSTE_BMW,rodas,[peca('c'),c,manopla]);g.userData.tft=tft;return g}
+const corpo=peca('c'),g=monta(AJUSTE_BMW,rodas,[corpo,c,manopla]);g.userData.tft=tft;return direcao(g,corpo,false)}
 // fecha o vão entre a bolha, o bico e a mesa do guidão; a face de trás recebe o painel
 function carenagemInterna(pai){// [z, y, meia largura] do perfil lateral
 const pf=[[.375,1.042,.092],[.424,1.128,.092],[.49,1.15,.10],[.58,1.06,.095],[.655,.93,.07],[.625,.84,.065],[.52,.83,.085],[.47,.92,.09],[.43,1.01,.092]],m=pf.length,v=[],ix=[];
@@ -271,19 +310,19 @@ for(let i=0;i<m;i++){const j=(i+1)%m;ix.push(i,j,m+j, i,m+j,m+i, 2*m,j,i, 2*m+1,
 let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(ix);g=g.toNonIndexed();g.computeVertexNormals();
 const o=new T.Mesh(g,new T.MeshStandardMaterial({color:0x17181c,roughness:.7,metalness:.2,side:T.DoubleSide}));o.castShadow=true;pai.add(o)}
 // tela TFT no lugar do painel original: atrás da bolha, acima da mesa do guidão
-function painelTFT(pai){const cv=document.createElement('canvas');cv.width=256;cv.height=140;const x=cv.getContext('2d'),tx=new T.CanvasTexture(cv);
-const p=new T.Group();p.position.set(0,1.089,.393);p.rotation.x=.55;pai.add(p);
+function painelTFT(pai,ktm=false){const cv=document.createElement('canvas');cv.width=256;cv.height=140;const x=cv.getContext('2d'),tx=new T.CanvasTexture(cv);
+const p=new T.Group();p.position.set(0,ktm?1.295:1.068,ktm?.625:.345);p.rotation.x=.62;p.scale.setScalar(ktm?1.48:1.12);pai.add(p);
 mesh(box(.152,.087,.012),mat(0x0b0b0e),0,0,.008,p);
 const tela=new T.Mesh(new T.PlaneGeometry(.14,.076),new T.MeshBasicMaterial({map:tx}));tela.rotation.y=Math.PI;tela.position.z=.001;p.add(tela);
-let ult='';return()=>{const v=P.v*3.6|0,r=P.rpm/14500,k=v+'|'+P.mar+'|'+(P.rpm/100|0);if(k===ult)return;ult=k;
+let ult='';return()=>{const v=P.v*3.6|0,r=P.rpm/(ktm?9500:14500),k=v+'|'+P.mar+'|'+(P.rpm/100|0);if(k===ult)return;ult=k;
 x.fillStyle='#05080d';x.fillRect(0,0,256,140);
-for(let i=0;i<24;i++){x.fillStyle=i/24<r?(i>19?'#ff2a1a':'#19c3ff'):'#1b2430';x.fillRect(8+i*10,10,8,22+i*.5)}
+for(let i=0;i<24;i++){x.fillStyle=i/24<r?(i>19?'#ff2a1a':ktm?'#ff7300':'#19c3ff'):'#1b2430';x.fillRect(8+i*10,10,8,22+i*.5)}
 x.fillStyle='#fff';x.textAlign='center';x.font='bold 66px sans-serif';x.fillText(v,92,106);x.font='bold 18px sans-serif';x.fillText('km/h',92,128);
 x.fillStyle='#ffcc00';x.font='bold 54px sans-serif';x.fillText(P.mar,206,100);x.fillStyle='#9fb';x.font='16px sans-serif';x.fillText((P.rpm|0)+' rpm',202,128);tx.needsUpdate=true}}
 // KTM 1290: mesma escala para malha, eixos e pontos de contato.
 const escala18=1.12, ponto18=(...v)=>v.map(x=>x*escala18);
-const ajuste18={G:ponto18(.393,1.018,.424),eixo:[1,0,-.15],raio:.023*escala18,
- quadril:ponto18(0,.934,-.19),pe:ponto18(.194,.342,-.09),lean:.36,r:.326*escala18,zr:-.6754*escala18};
+const ajuste18={G:[.475,1.182,.459],eixo:[1,-.04,-.32],raio:.032,
+ quadril:ponto18(0,.934,-.146),pe:ponto18(.194,.342,-.09),lean:.36,r:.326*escala18,zr:-.6754*escala18};
 let pecas18;
 function moto18(){
  if(!pecas18){
@@ -313,7 +352,9 @@ function moto18(){
   w.add(obj.clone());return w;
  });
  manopla=new T.Group();ponteiro=new T.Group();
- return monta(ajuste18,rodas,[pecas18[2].clone()]);
+ const corpo=pecas18[2].clone(),g=monta(ajuste18,rodas,[corpo]);
+ g.userData.tft=painelTFT(g.userData.corpo,true);
+ return direcao(g,corpo,true);
 }
 function moto(i){if(i===id18)return moto18();if(usaBMW(i))return motoBMW();const[,tipo,cil,,,,,cor]=M[i],g=new T.Group(),pin=mat(cor,{metalness:.6,roughness:.25}),preto=mat(0x141414),cromo=mat(0xcfd3d8,{metalness:.95,roughness:.18});rodas=[];
 const tubo=(a,b,r,m,pai=g)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),o=mesh(new T.CylinderGeometry(r,r,d.length(),10),m,0,0,0,pai);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o};
@@ -1648,6 +1689,13 @@ const eu=montado?P:H;mundo(camP===3?livre.x:eu.x,camP===3?livre.z:eu.z,vivos.siz
 bike.position.set(P.x,0,P.z);bike.rotation.set(0,P.h,0);
 const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(sentado0?(P.g>.12?S.mg:S.mc):0,dt);
 U.tomba.rotation.z=tombo>0?-ladoT*1.3*Math.min(1,(1.6-tombo)*3,tombo*3):(sentado0?P.inc*.7-(P.g>.2?lat*.3:0):P.inc);U.tomba.rotation.y=sentado0&&mj.ginga||0;U.pivo.rotation.x=-P.g;U.corpo.position.y=(sentado0?sus.y:0);U.corpo.rotation.x=sentado0?sus.p:0;
+if(U.mesa){
+ // Batente em manobras lentas. Em velocidade, predomina a inclinação.
+ const limite=(fit===ajuste18?35:30)*Math.PI/180;
+ const ang=(sentado0?esterco:0)*limite/(1+(P.v/5.5)**2);
+ U.mesa.rotation.y=ang;
+ rodas[1].rotation.order='YXZ';rodas[1].rotation.y=ang;
+}
 rodas.forEach(w=>w.rotation.x+=(P.v-(P.re||0))*dt/w.userData.r);P.reb=(P.reb||0)+((P.re>0?1:0)-(P.reb||0))*Math.min(1,dt*7);P.ref=(P.ref||0)+(P.re||0)*dt/.72;
 const sentado=jogando&&montado,fp=camP===2&&jogando;pele.todo.visible=!fp;pele.fp.visible=fp;heroi.visible=jogando;manopla.rotation.x=fit===AJUSTE_BMW?0:-acel*.95;ponteiro.rotation.z=-2.3+Math.min(1,P.rpm/M[S.m][3])*4.1;if(U.tft)U.tft();
 if(sentado){if(corta){const tr=acel*.006;U.corpo.position.y+=(Math.random()-.5)*tr;}
@@ -1661,9 +1709,9 @@ bike.updateMatrixWorld(true);
 if(!jogando){giro+=dt*.4;const d=innerWidth<innerHeight?4:3;cam.position.set(P.x+Math.sin(giro)*d,1.5,P.z+Math.cos(giro)*d);cam.lookAt(P.x,.6,P.z);heroi.visible=false}
 else if(camP===3){const fr=new T.Vector3(Math.sin(yaw)*Math.cos(pit),-Math.sin(pit),Math.cos(yaw)*Math.cos(pit));livre.addScaledVector(fr,((K.A?1:0)-(K.B?1:0))*25*dt);yaw+=((K.L?1:0)-(K.R?1:0))*dt*2;livre.y=Math.max(.5,livre.y+(K.G?8*dt:0));cam.position.copy(livre);cam.lookAt(livre.clone().add(fr))}
 else if(camP===2){const a=eu.h+yaw;let p=pit;
-if(montado){const e=noModelo(HEAD).p.multiplyScalar(ALT);const em=cam.aspect<1;const q=fit.quadril,ref=V3(0,q[1]+.66,q[2]+.3).lerp(e,.3);cam.position.copy(bike.userData.corpo.localToWorld(V3(ref.x,ref.y+(em?.2:.16),ref.z-(em?.08:.04))));p-=P.g*.6}
+if(montado){const e=noModelo(HEAD).p.multiplyScalar(ALT);const em=cam.aspect<1;const q=fit.quadril,ref=V3(0,q[1]+.66,q[2]+.3).lerp(e,.3);cam.position.copy(bike.userData.corpo.localToWorld(V3(ref.x,ref.y+(em?.2:.16),ref.z-(U.mesa?.115:em?.08:.04))));p-=P.g*.6}
 else{const e=noModelo(HEAD).p.multiplyScalar(ALT);cam.position.set(H.x+Math.sin(H.h)*.14,e.y+.1,H.z+Math.cos(H.h)*.14)}
-if(montado&&bike.userData.fit===AJUSTE_BMW)p+=.13;
+if(montado&&U.mesa)p+=fit===AJUSTE_BMW?.18:.11;
 cam.lookAt(cam.position.x+Math.sin(a)*Math.cos(p),cam.position.y-Math.sin(p),cam.position.z+Math.cos(a)*Math.cos(p))}
 else{if(camP===0&&!arr&&Math.abs(eu.v)>1){yaw*=1-dt*2;pit+=(.3-pit)*dt*2}const a=eu.h+yaw,d=(montado?5:3.6)*dist*(camP===1?1.3:1),px=H.x,pz=H.z;let tapado=false;for(let t=.2;t<=1;t+=.05){const l=d*t*Math.cos(pit);if(bate(px-Math.sin(a)*l,pz-Math.cos(a)*l,.2)){tapado=true;break}}
 const alto=window.DENTRO||tapado,pt=alto?Math.max(pit,1):pit,dc=alto?Math.max(d,4.6):d;
