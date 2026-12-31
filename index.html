@@ -1760,9 +1760,10 @@ bike.position.set(P.x,0,P.z);bike.rotation.set(0,P.h,0);
 const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(sentado0?(P.g>.12?S.mg:S.mc):0,dt);
 U.tomba.rotation.z=tombo>0?-ladoT*1.3*Math.min(1,(1.6-tombo)*3,tombo*3):(sentado0?P.inc*.7-(P.g>.2?lat*.3:0):P.inc);U.tomba.rotation.y=sentado0&&mj.ginga||0;U.pivo.rotation.x=-P.g;U.corpo.position.y=(sentado0?sus.y:0);U.corpo.rotation.x=sentado0?sus.p:0;
 if(U.mesa){
- // Batente em manobras lentas. Em velocidade, predomina a inclinação.
+ // Mantém o giro visual em velocidade sem alterar a trajetória.
  const limite=(fit===ajuste18?35:30)*Math.PI/180;
- const ang=(sentado0?esterco:0)*limite/(1+(P.v/5.5)**2);
+ const minimo=10*Math.PI/180;
+ const ang=(sentado0?esterco:0)*(minimo+(limite-minimo)/(1+(P.v/5.5)**2));
  U.mesa.rotation.y=ang;
  rodas[1].rotation.order='YXZ';rodas[1].rotation.y=ang;
 }
