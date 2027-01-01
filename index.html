@@ -313,19 +313,30 @@ const truque={tipo:0,fase:0,selecionado:0};
 const alisaGrau=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 function moverTruque(dt,ativo){
  const t=truque;
- if(!ativo||transicaoMoto||tombo>0){t.fase=0;t.tipo=0;return}
+ if(!ativo||transicaoMoto||tombo>0){t.fase=0;t.tipo=0;t.voltando=false;return}
+ const ang=P.g*180/Math.PI;
+ if(!t.fase){t.tipo=t.selecionado;t.voltando=false}
+ if(t.tipo===3){
+  // A subida só começa perto do equilíbrio. Complete a saída antes de repetir.
+  if(ang<55)t.esperar=false;
+  if(ang>=75.99)t.esperar=true;
+  if(!t.fase&&(t.esperar||K.B||ang<67.1||ang>71.5))return;
+  if(ang<63||ang>=75.99||t.selecionado!==3)t.voltando=true;
+  t.fase=t.voltando?Math.max(0,t.fase-dt/.36):Math.min(1,t.fase+dt/.25);
+  t.fase=Math.min(t.fase,alisaGrau((ang-32)/30));
+  return;
+ }
  const pedido=P.g>.32||(t.fase>0&&P.g>.17)?t.selecionado:0;
- if(!t.fase)t.tipo=pedido;
- if(t.tipo&&pedido===t.tipo)t.fase=Math.min(1,t.fase+dt/(t.tipo===3?.94:.76));
+ if(t.tipo&&pedido===t.tipo)t.fase=Math.min(1,t.fase+dt/.76);
  else t.fase=Math.max(0,t.fase-dt/(P.g<.25?.22:.55));
 }
 function poseTruque(fit,grau){
  const a=truque.fase,k=truque.tipo,u=alisaGrau(a),banco=k===3;
  const lado=k===2?-.105:0;
- const reto=banco?alisaGrau((grau-.38)/.79)*alisaGrau((a-.42)/.58):0;
- const sobe=banco?(fit===AJUSTE_BMW?.51:fit===ajuste18?.62:.585)*alisaGrau(a/.86)+.02*Math.sin(Math.PI*a):k===2?.082*Math.sin(Math.PI*a):.042*u;
+ const reto=banco?u:0;
  const altura=fit===AJUSTE_BMW?.26:fit===fitBlack?.30:.355;
- return {a,k,u,banco,reto,grau,delta:V3(lado*u,sobe+(altura-sobe)*reto,banco?.245*alisaGrau((a-.15)/.85)+(fit===ajuste18?.23:.242)*reto:0)};
+ const sobe=banco?altura*u+.03*Math.sin(Math.PI*a):k===2?.082*Math.sin(Math.PI*a):.042*u;
+ return {a,k,u,banco,reto,grau,delta:V3(lado*u,sobe,banco?(fit===ajuste18?.475:.487)*u:0)};
 }
 function pernaGrau(fit,f,n,p,polo){
  const s=n?-1:1,[,y,z]=fit.quadril;
@@ -333,7 +344,7 @@ function pernaGrau(fit,f,n,p,polo){
  let t=f.a,rota,virar=0;
  if(f.banco){
   t=(t-(n?.22:0))/.78;
-  rota=[[s*.36,banco-.12,z-.12],[s*.285,banco+.14,z-.11],[s*.095,banco,z-.045-.22*f.reto]];
+  rota=[[s*.32,banco-.12,z-.14],[s*.23,banco+.14,z-.285],[s*.106,banco+.127,z-.335]];
   virar=s*.035;
  }else{
   if(n){p.lerp(V3(-.25,fit.pe[1]+.07,fit.pe[2]-.085),f.u);return}
@@ -351,7 +362,7 @@ function pernaGrau(fit,f,n,p,polo){
 }
 let erroMao=0;
 function pilota(fit,acel,grau,curva,j=semMolejo){zera();
-const fG=truque.fase?poseTruque(fit,grau):null;if(fG)j=semMolejo;
+const fG=truque.fase?poseTruque(fit,grau):null;if(fG){const peso=1-fG.u;j={...j};for(const campo in j)j[campo]*=peso}
 const viraMesa=bike.userData.mesa?.rotation.y||0;
 const alcanceExtra=Math.max(0,Math.abs(viraMesa)-.22);
 const ombros=Math.sign(viraMesa)*alcanceExtra;
@@ -371,10 +382,10 @@ if(mesa){
 }
 return{d0,p0,pm,qm,w,G,pega}});
 // inclina o tronco só o necessário pra mão alcançar o guidão (busca contínua, sem pulos)
-const alc=(BP[5].distanceTo(BP[6])+BP[6].distanceTo(BP[7]))*.88;
+const alc=(BP[5].distanceTo(BP[6])+BP[6].distanceTo(BP[7]))*(.88+.10*T.MathUtils.smoothstep(Math.abs(j.x)+Math.abs(j.roll)*.25,0,.065));
 const longe=l=>{tronco(l);return Math.max(...[0,1].map(n=>n===0&&j.tchau>.5?0:noModelo(BRACO[n][0]).p.distanceTo(M2(garra[n].w))))>alc};
 const pesoReto=fG?.reto||0;
-let l=fit.lean+grau*.12+(j.costas||0);if(fG?.banco)l+=(2.05-l)*alisaGrau(fG.a/.70);l+=(Math.min(grau,1.57)-l)*pesoReto;if(longe(l)&&l<1.05){let a=l,b=1.05;for(let n=0;n<9;n++){const m=(a+b)/2;if(longe(m))a=m;else b=m}l=b}
+let l=fit.lean+grau*.12+(j.costas||0);l+=(Math.min(grau,1.57)-l)*pesoReto;if(longe(l)&&l<1.05){let a=l,b=1.05;for(let n=0;n<9;n++){const m=(a+b)/2;if(longe(m))a=m;else b=m}l=b}
 // no limite do braço, o samba do quadril encurta um pouco em vez de soltar ou esticar a mão
 if(longe(l)){let a=0,b=1;for(let n=0;n<9;n++){k=(a+b)/2;quadril();if(longe(l))b=k;else a=k}k=a;quadril()}tronco(l);
 {const cx=(j.cabX||0)+(fG?.u||0)*grau*.5,cz=j.cabZ||0;rot(NECK,(-l*.45+j.nod*.5+cx*.5)*(1-pesoReto),cz*.45,-cz*.5);
@@ -391,7 +402,12 @@ if(!tchau){const m=noModelo(mao);erroMao=Math.max(erroMao,m.p.multiplyScalar(ALT
 PERNA.forEach(([c,q,pe],n)=>{const s=n?-1:1,ch=n?j.chuteD:j.chuteE,p=V3(s*fit.pe[0],fit.pe[1],fit.pe[2]).lerp(V3(s*.56,fit.pe[1]+.02,fit.pe[2]+.55),ch);
 const b=P.reb||0,u=((P.ref||0)+n*.5)%1,apoio=u<.5,t=apoio?u*2:(u-.5)*2;
 p.lerp(V3(s*.34,.13+(apoio?0:Math.sin(t*Math.PI)*.1),fit.quadril[2]+.1+(apoio?t-.5:.5-t)*.36),b);
-const polo=V3(s*(.3+ch*.5+(j.joelho||0)),.25,1),giroPe=fG&&pernaGrau(fit,fG,n,p,polo);ik(c,q,pe,M2(p),polo,V3(0,0,1));poe(pe,giroPe||QX((.12-ch*.35)*(1-b)))})}
+const polo=V3(s*(.3+ch*.5+(j.joelho||0)),.25,1),giroPe=fG&&pernaGrau(fit,fG,n,p,polo);const canela=ik(c,q,pe,M2(p),polo,V3(0,0,1));
+if(fG?.banco){
+ const tornozelo=T.MathUtils.clamp(Math.atan2(-canela.z,-canela.y)-.12,.08,1.3);
+ giroPe.slerp(QX(tornozelo),alisaGrau(fG.a/.62));
+}
+poe(pe,giroPe||QX((.12-ch*.35)*(1-b)))})}
 // Nível 1 mantém a resposta original do piloto às manobras.
 const NOMES=['Desligado','Normal','Moderado','Forte','Muito forte'];
 const intensidadeMolejo=[0,1,1.25,1.5,1.75];
