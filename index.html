@@ -590,10 +590,25 @@ const escala18=1.12, ponto18=(...v)=>v.map(x=>x*escala18);
 const ajuste18={G:[.475,1.182,.459],eixo:[1,-.04,-.32],raio:.032,
  quadril:ponto18(0,.934,-.146),pe:ponto18(.194,.342,-.09),lean:.36,r:.326*escala18,zr:-.6754*escala18};
 let pecas18;
+// Distribui o envio das texturas grandes entre quadros.
+const filaTexturasMoto=[];
+function enviarTexturaMoto(){
+ const [t,img]=filaTexturasMoto.shift();
+ t.image=img;t.needsUpdate=true;
+ if(filaTexturasMoto.length)requestAnimationFrame(enviarTexturaMoto);
+}
+function texturaMoto(url){
+ const t=new T.Texture();
+ new T.ImageLoader().load(url,async img=>{
+  try{await img.decode()}catch{}
+  if(filaTexturasMoto.push([t,img])===1)requestAnimationFrame(enviarTexturaMoto);
+ });
+ return t;
+}
 function moto18(){
  if(!pecas18){
   const textura=nome=>{
-   const t=new T.TextureLoader().load('adv18-'+nome+'.jpg');
+   const t=texturaMoto('adv18-'+nome+'.jpg');
    t.flipY=false;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());
    return t;
   };
@@ -663,7 +678,7 @@ fitBlack.r*=escalaMT;fitBlack.zr*=escalaMT;
 let blackParts;
 function motoBlack(){
  if(!blackParts){
-  const load=k=>{const t=new T.TextureLoader().load('black-'+k+'.jpg');t.flipY=false;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());return t};
+  const load=k=>{const t=texturaMoto('black-'+k+'.jpg');t.flipY=false;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());return t};
   const rm=load('rm');
   const m=new T.MeshStandardMaterial({map:load('cor'),normalMap:load('normal'),roughnessMap:rm,metalnessMap:rm,metalness:.78,roughness:.94,side:T.DoubleSide});
   blackParts=blackGeo.map(([v,i])=>{
@@ -1004,11 +1019,19 @@ const appMolejo=()=>[['c','💃 Molejo pilotando',NOMES,S.mc],['g','🏍 Molejo 
 function poeMolejo(v){const g=v[0]==='g',n=+v[1];S[g?'mg':'mc']=n;save();$('cel').hidden=true;fala(n?`${g?'Molejo no grau':'Molejo'} ${n}: ${NOMES[n]}`:`${g?'Molejo no grau':'Molejo'} desligado`)}
 // menu
 const TESTE=true; // todas as motos liberadas; troque para false pra voltar ao normal
-function garagem(){const b=M[vis],tem=TESTE||S.tem.includes(vis);$('din').textContent='R$ '+S.din;$('nome').textContent=b[0];$('info').textContent=`${b[8]?b[8]+' cc · ':''}${b[2]} cilindro(s) · ${b[4]} km/h · ${vis+1}/${M.length}`;$('v').style.width=b[4]/3.22+'%';$('a').style.width=b[5]*5.8+'%';$('go').textContent=tem?'JOGAR':'R$ '+b[6];troca(vis)}
-$('ant').onclick=()=>{vis=(vis+M.length-1)%M.length;garagem()};$('prox').onclick=()=>{vis=(vis+1)%M.length;garagem()};
+let esperaGaragem,modeloGaragem=-1;
+function garagem(navegando=false){const b=M[vis],tem=TESTE||S.tem.includes(vis);$('din').textContent='R$ '+S.din;$('nome').textContent=b[0];$('info').textContent=`${b[8]?b[8]+' cc · ':''}${b[2]} cilindro(s) · ${b[4]} km/h · ${vis+1}/${M.length}`;$('v').style.width=b[4]/3.22+'%';$('a').style.width=b[5]*5.8+'%';$('go').textContent=tem?'JOGAR':'R$ '+b[6];
+ clearTimeout(esperaGaragem);
+ // Ao voltar da rua, recria a moto para restaurar placa e peças.
+ if(jogando||!bike)modeloGaragem=-1;
+ const mostrar=()=>{if(modeloGaragem!==vis){troca(vis);modeloGaragem=vis}};
+ if(navegando)esperaGaragem=setTimeout(mostrar,110);
+ else mostrar();
+}
+$('ant').onclick=()=>{vis=(vis+M.length-1)%M.length;garagem(true)};$('prox').onclick=()=>{vis=(vis+1)%M.length;garagem(true)};
 $('go').onclick=()=>{const b=M[vis];if(!TESTE&&!S.tem.includes(vis)){if(S.din<b[6]){$('go').textContent='Falta grana: faça missões';return}S.din-=b[6];S.tem.push(vis);S.ext.unshift(`Compra ${b[0]} -R$ ${b[6]}`);save();garagem();return}
-S.m=vis;save();som();tRasp=nRasp=0;semPlaca=false;tombo=lat=latv=0;raspando=false;garagem();jogando=true;P.v=P.g=gv=0;queda=false;if(montado){montado=false}H.x=P.x+2;H.z=P.z;H.v=0;H.h=P.h;$('dir').classList.remove('moto');for(const k in K)K[k]=0;$('bE').textContent='🏍 Subir';$('bA').textContent='ANDAR';$('bB').textContent='VOLTAR';$('bG').textContent='CORRER';$('menu').hidden=true;$('jogo').hidden=false;P.mar=1;P.preso=false;aplica();fala('Toque na moto para montar')};
-$('bM').onclick=()=>{if(recuperacao)return;jogando=false;P.g=gv=P.inc=acel=0;queda=false;mis=null;alvo.visible=false;$('jogo').hidden=true;$('menu').hidden=false;$('cel').hidden=true;vis=S.m;garagem()};
+S.m=vis;save();som();tRasp=nRasp=0;semPlaca=false;tombo=lat=latv=0;raspando=false;garagem();modeloGaragem=-1;jogando=true;P.v=P.g=gv=0;queda=false;if(montado){montado=false}H.x=P.x+2;H.z=P.z;H.v=0;H.h=P.h;$('dir').classList.remove('moto');for(const k in K)K[k]=0;$('bE').textContent='🏍 Subir';$('bA').textContent='ANDAR';$('bB').textContent='VOLTAR';$('bG').textContent='CORRER';$('menu').hidden=true;$('jogo').hidden=false;P.mar=1;P.preso=false;aplica();fala('Toque na moto para montar')};
+$('bM').onclick=()=>{if(recuperacao)return;modeloGaragem=-1;jogando=false;P.g=gv=P.inc=acel=0;queda=false;mis=null;alvo.visible=false;$('jogo').hidden=true;$('menu').hidden=false;$('cel').hidden=true;vis=S.m;garagem()};
 $('bC').onclick=()=>{if(recuperacao)return;camP=(camP+1)%4;yaw=0;pit=camP===2?.5:.3;$('bC').textContent='📷 '+CAMS[camP];if(camP===3){livre.copy(cam.position);yaw=(montado?P.h:H.h);pit=.2}};$('bE').onclick=()=>sobe();$('bP').onclick=()=>celular('zap');
 const mm=$('mm').getContext('2d');
 const inicioEquilibrio=69*Math.PI/180;
