@@ -508,7 +508,7 @@ function atritoPlaca(ativo){
  metalPlaca.src.playbackRate.setTargetAtTime(.6+carga,AC.currentTime,.05);
  metalPlaca.g.gain.setTargetAtTime((.14+.22*carga),AC.currentTime,.02);
 }
-function ronco(on){if(!AC)return;atritoPlaca(on&&raspando&&!cenaRoubo);const bmw=usaBMW(S.m);
+function ronco(on){if(!AC)return;atritoPlaca(on&&(raspando||contatoPedal)&&!cenaRoubo);const bmw=usaBMW(S.m);
 if(bmw&&!s1k){s1k=criaS1000(AC.sampleRate);const no=AC.createScriptProcessor(1024,1,1);no.onaudioprocess=e=>s1k.gera(e.outputBuffer.getChannelData(0));s1kVol=AC.createGain();s1kVol.gain.value=0;no.connect(s1kVol);s1kVol.connect(AC.destination);s1k.no=no}
 if(s1kVol)s1kVol.gain.setTargetAtTime(bmw&&on?.85:0,AC.currentTime,.05);
 if(bmw){vol.gain.setTargetAtTime(0,AC.currentTime,.03);const a=s1k.alvo;a.rpm=corta?M[S.m][3]*.985:P.rpm;a.gas=corta||(K.A||K.G)&&!(embT>.12)?1:0;a.corte=corta?1:0;a.marcha=P.preso?1:0;if(P.mar>marAnt&&K.A)a.troca=1;marAnt=P.mar;return}
@@ -710,11 +710,11 @@ let dv=A&&!emb?forca*b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb)
 // Fecha a diferença residual do arrasto no limite da sexta marcha.
 if((S.m===id18||usaBMW(S.m))&&A&&!B&&!emb&&(!man||P.mar===6)&&P.v>=max-.1)P.v=max;
 // A frente acompanha o dedo antes de a moto concluir a inclinação.
-esterco+=(vira-esterco)*(1-Math.exp(-dt*(vira?10:15)));
+esterco+=(vira-esterco)*(1-Math.exp(-dt*(vira?16:19)));
 if(Math.abs(esterco)<.001&&!vira)esterco=0;
 trilho.style.setProperty('--virar',(-59*esterco).toFixed(1)+'px');
 P.v=Math.max(0,P.v);
-P.h+=esterco*dt*Math.min(1,P.v/6)*(2.25/(1+(P.v/21)**1.5))*(1-.52*Math.min(1,P.g/.95));
+P.h+=esterco*dt*Math.min(1,P.v/6)*(2.81/(1+(P.v/21)**1.5))*(1-.52*Math.min(1,P.g/.95));
 // grau: a rabeta apoia no chão; só cai se balançar demais pros lados
 
 const tq=toque(),lim2=tq.g;
@@ -768,7 +768,10 @@ if(P.g<=0)queda=false;if(tombo<=0&&P.g>.25){metros+=P.v*dt;recorde=Math.max(reco
 if(B&&!A&&!queda&&P.g<.05&&P.v*3.6<=2){P.v=0;P.re=Math.min(2.2,(P.re||0)+dt*3);P.h-=esterco*dt*.7;const rx=P.x-Math.sin(P.h)*P.re*dt,rz=P.z-Math.cos(P.h)*P.re*dt;if(!bate(rx,rz,.5)){P.x=rx;P.z=rz}else P.re=0}else P.re=0;
 const x=P.x+Math.sin(P.h)*P.v*dt,z=P.z+Math.cos(P.h)*P.v*dt;if(bate(x,z,.5)){if(P.v>10)bip(70,.2);P.v*=.2}else{P.x=x;P.z=z}H.x=P.x;H.z=P.z;H.h=P.h
 // tombada da curva: ângulo real = atan(velocidade x giro / gravidade)
-const incAlvo=-Math.max(-.7,Math.min(.7,Math.atan(P.v*((P.h-h0)/(dt||1))/9.8)));P.inc+=(incAlvo-P.inc)*Math.min(1,dt*7);
+const natural=Math.min(.7,Math.abs(Math.atan(P.v*((P.h-h0)/(dt||1))/9.8)));
+const fimCurso=T.MathUtils.smoothstep(Math.abs(esterco),.75,.98)*T.MathUtils.smoothstep(P.v,1,4);
+const incAlvo=-Math.sign(esterco)*Math.max(natural,.7*fimCurso);
+P.inc+=(incAlvo-P.inc)*(1-Math.exp(-dt*11));
 // suspensão: afunda, mergulha no freio, agacha na arrancada e sente o pouso do grau
 if(dt){const ac=Math.max(-15,Math.min(15,(P.v-v0)/dt));if(g0>0&&P.g===0&&gv0<-.2){sus.v+=gv0*.7;sus.pv-=gv0*.45}
 sus.v+=(-130*sus.y-11*sus.v)*dt+(Math.random()-.5)*Math.min(P.v,30)*.006*molaEnv;sus.y=Math.max(-.07,Math.min(.05,sus.y+sus.v*dt));
@@ -2008,12 +2011,34 @@ function marcarRadar(mm,X,Y){
 return {atualizar,marcarRadar,animarJogador};
 })();
 
+let contatoPedal=null;
+const pontaPedal=V3(0,0,0);
+function inclinarPedal(U,ativo){
+ contatoPedal=null;
+ if(!ativo||tombo>0||P.g>0||transicaoMoto||P.v<.5)return;
+ const lado=-Math.sign(P.inc),[x,y,z]=U.fit.pe;
+ if(!lado)return;
+ const apoio=Math.abs(P.inc)/.7;
+ const curso=T.MathUtils.smoothstep(Math.abs(esterco),.78,.965)*T.MathUtils.smoothstep(P.v,1,4);
+ const rz=U.corpo.rotation.x;
+ pontaPedal.set(lado*(x+.0555),y-.104,z+.065+Math.sign(rz)*.028).applyAxisAngle(eixoPedal,rz).add(U.corpo.position);
+ const limite=Math.atan2(pontaPedal.y,Math.abs(pontaPedal.x));
+ const angulo=Math.min(limite,Math.abs(P.inc)*.81+curso*apoio*(limite-.567));
+ const toca=curso>=.999&&apoio>.985;
+ U.tomba.rotation.z=-lado*(toca?limite:angulo);
+ if(toca){
+  contatoPedal=pontaPedal.applyAxisAngle(rolagemPedal,U.tomba.rotation.z).applyAxisAngle(verticalPedal,P.h).add(bike.position);
+  contatoPedal.y=chaoEm(contatoPedal.x,contatoPedal.z)+.018;
+ }
+}
+const eixoPedal=V3(1,0,0),rolagemPedal=V3(0,0,1),verticalPedal=V3(0,1,0);
 function loop(t){const dt=Math.min(.05,(t-ant)/1000||0);ant=t;
-if(aproximacao)aproximar(dt);else if(jogando&&!cenaRoubo&&!transicaoMoto)passo(dt);ronco(jogando&&montado);
+if(aproximacao)aproximar(dt);else if(jogando&&!cenaRoubo&&!transicaoMoto)passo(dt);
 const eu=montado?P:H;mundo(camP===3?livre.x:eu.x,camP===3?livre.z:eu.z,vivos.size<10?49:1);
 bike.position.set(P.x,0,P.z);bike.rotation.set(0,P.h,0);
 const U=bike.userData,fit=U.fit,sentado0=jogando&&montado,mj=corpoSolto(sentado0?(P.g>.12?S.mg:S.mc):0,dt);
 U.tomba.rotation.z=tombo>0?-ladoT*1.3*Math.min(1,(1.6-tombo)*3,tombo*3):(sentado0?P.inc*.81-Math.min(1,P.g/.85)*lat*.34:P.inc);U.tomba.rotation.y=sentado0&&mj.ginga||0;U.pivo.rotation.x=-P.g;U.corpo.position.y=(sentado0?sus.y:0);U.corpo.rotation.x=sentado0?sus.p:0;
+inclinarPedal(U,sentado0);ronco(sentado0);
 apoiarPlaca(U);
 if(U.mesa){
  // Mantém o giro visual em velocidade sem alterar a trajetória.
@@ -2316,6 +2341,13 @@ for(let i=0;i<9;i++){
 }
 let tempoFogo=0;
 function raspa(dt){
+ if(contatoPedal){
+  const n=Math.min(6,dt*115);
+  for(let i=0;i<Math.floor(n+Math.random());i++){
+   const v=2+Math.random()*5;
+   faisca.nasce(contatoPedal,-Math.sin(P.h)*v+rd(),.4+Math.random()*1.35,-Math.cos(P.h)*v+rd());
+  }
+ }
  fogo.visible=!!(semPlaca&&raspando&&jogando&&montado);
  tempoFogo+=dt;
 for(let resto=dt;solta&&!noPiso&&resto>0;){
