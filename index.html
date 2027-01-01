@@ -2125,7 +2125,7 @@ $('extra').insertAdjacentHTML('beforeend','<button id="bT">🏍 Motos</button><b
 {const b=$('bEm'),solta=()=>K.E=0;b.onpointerdown=e=>{e.preventDefault();K.E=1};b.onpointerup=b.onpointercancel=b.onpointerleave=solta;b.oncontextmenu=e=>e.preventDefault()}
 function passa(d){P.mar=Math.max(1,Math.min(6,P.mar+d));bip(90,.06)}
 for(const[id,d]of[['bUp',1],['bDn',-1]]){$(id).textContent=d>0?'▲ MARCHA':'▼ MARCHA';$(id).onpointerdown=e=>{e.preventDefault();passa(d)}}
-const OPC=[['bG','GRAU'],['bK','CORTE'],['bC','Câmera'],['bP','Celular'],['bE','Descer da moto']];
+const OPC=[['bG','GRAU'],['bK','CORTE']];
 function aplica(){for(const[id]of OPC)$(id).style.display=S.cfg.off[id]&&(id!=='bE'||montado)?'none':'';for(const id of['emb','mar'])$(id).style.display=!S.cfg.auto&&montado?'flex':'none'}
 function abre(tipo){const p=$('painel');for(const k in K)K[k]=0;p.hidden=false;
 p.innerHTML='<button data-x="1">✕ Fechar</button>'+(tipo==='motos'?M.map((m,i)=>`<button data-m="${i}" class="${i===S.m?'on':''}">${TESTE||S.tem.includes(i)?'':'🔒 '}${m[0]} · ${m[4]} km/h</button>`).join(''):
@@ -2142,7 +2142,7 @@ const toque=e=>{const novos=[...e.changedTouches].map(botao).filter(Boolean);if(
 const ativos=new Set([...e.touches].map(botao).filter(Boolean).map(b=>b.id));
 for(const b of novos){const k=SEGURA[b.id];if(k)K[k]=ativos.has(b.id)?1:0;else if(e.type==='touchstart')passa(b.id==='bUp'?1:-1)}};
 for(const t of['touchstart','touchend','touchcancel'])document.addEventListener(t,toque,{passive:false,capture:true});
-document.addEventListener('touchmove',e=>{if(!e.target.closest('#cel,#painel')&&e.cancelable)e.preventDefault()},{passive:false});
+document.addEventListener('touchmove',e=>{if(!e.target.closest('#cel,#painel,#configGame')&&e.cancelable)e.preventDefault()},{passive:false});
 for(const t of['gesturestart','gesturechange','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false})}
 
 // ===== MANSÃO, BANHO, CAMA, HORTA E MAPA =====
@@ -2498,4 +2498,42 @@ j.onpointerdown=e=>{e.preventDefault();const t=performance.now();if(t-toque<320)
 j.onpointermove=e=>{if(e.pointerId===dedo)move(e)};j.onpointerup=j.onpointercancel=j.onlostpointercapture=solta;
 b.onpointerdown=e=>{e.preventDefault();if(jogando&&!montado&&!transicaoMoto&&!aproximacao&&!cenaRoubo&&J.salto==null){J.ag=false;j.classList.remove('ag');J.salto=0}};
 let antes=null;(function ve(){const a=jogando&&!montado;if(a!==antes){antes=a;j.style.display=b.style.display=a?'block':'none';$('esq').style.display=$('dir').style.display=a?'none':'';if(!a){solta();J.ag=false;J.salto=null;J.a=J.py=J.vy=0;j.classList.remove('ag')}}requestAnimationFrame(ve)})()}</script>
-</body></html>
+<style>
+#abrirConfig{position:fixed;right:calc(132px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));background:#101827df;padding:0;width:46px;height:46px;display:grid;place-items:center;box-shadow:0 3px 10px #0004;cursor:pointer}
+#configGame{padding:16px;width:min(425px,94vw);max-height:92dvh;overflow-y:auto;color:#fff;background:#101926;border:1px solid #ffffff32;border-radius:20px;box-shadow:0 15px 60px #0007}
+#configGame::backdrop{background:#060c17a6}
+#configGame,#configGame *{touch-action:pan-y}
+#configGame header{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:19px;font-weight:800}
+#configGame svg{color:#ff923c}
+#configGame header button{margin-left:auto;width:38px;height:38px;padding:0;background:#ffffff0f;font-size:18px}
+#configGame #extra{position:static;display:grid;grid-template-columns:1fr 1fr;gap:7px;pointer-events:auto}
+#configGame #extra button{cursor:pointer;background:#202d3d;border:1px solid #ffffff19;text-align:left;padding:12px 10px;font-size:14px;min-height:46px;border-radius:11px}
+#configGame #extra button:is(:hover,:focus-visible),#configGame #extra #bE{background:#a03815;border-color:#ff853d}
+#configGame #extra #bFx{grid-column:1/-1}
+#configGame #bFx::after{content:'';float:right;border-radius:15px;background:radial-gradient(circle at 10px 50%,white 6px,transparent 7px),#536074;width:36px;height:20px}
+#configGame #bFx[aria-pressed=true]::after{background:radial-gradient(circle at 26px 50%,white 6px,transparent 7px),#ef591c}
+@media(max-width:480px){#abrirConfig{right:12px;top:calc(128px + env(safe-area-inset-top,0px))}}
+</style>
+<script>{
+const menuCfg=document.createElement('dialog'),eng=document.createElement('button'),listaCfg=$('extra');
+const iconeCfg='<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.2 2 3.5-1.9 2 .2 2.2 2.2 1.6-1.4 3.8-2.8-.4-1.6 1.6-.2 2.6-4 .7-1.1-2.5-2.2-.6-2.2 1.5-2.6-3.1 1.5-2.3-.4-2.3L2 11.5l.7-4 2.8-.1L7 5.8l-.2-2.2Z"/><circle cx="12" cy="12" r="3.5"/></svg>';
+eng.id='abrirConfig';eng.innerHTML=iconeCfg;eng.title='Configurações';eng.setAttribute('aria-label',eng.title);eng.setAttribute('aria-haspopup','dialog');
+menuCfg.id='configGame';menuCfg.setAttribute('aria-labelledby','tituloCfg');
+menuCfg.innerHTML='<header>'+iconeCfg+'<span id="tituloCfg">Configurações</span><button aria-label="Fechar">✕</button></header>';
+listaCfg.before(eng,menuCfg);menuCfg.append(listaCfg);listaCfg.className='';
+listaCfg.prepend($('bE'),$('bC'),$('bP'),$('bM'));
+const atualizarCfg=()=>{
+ $('bC').textContent='📷 '+CAMS[camP];
+ $('bC').setAttribute('aria-label','Câmera '+CAMS[camP]);
+ $('bE').textContent=montado?'🚶 Descer':'🏍 Subir';
+ $('bFx').setAttribute('aria-pressed',String(!!S.cfg.fx));
+ $('bS').textContent='🎛️ Botões';
+};
+eng.onclick=()=>{atualizarCfg();menuCfg.showModal()};
+menuCfg.querySelector('header button').onclick=()=>menuCfg.close();
+menuCfg.addEventListener('click',e=>{
+ if(e.target===menuCfg){const r=menuCfg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)menuCfg.close()}
+});
+listaCfg.addEventListener('click',e=>{if(e.target.id==='bFx')atualizarCfg();else if(e.target.closest('button'))menuCfg.close()});
+menuCfg.addEventListener('keydown',e=>e.stopPropagation());
+}</script></body></html>
