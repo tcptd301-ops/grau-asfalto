@@ -826,7 +826,6 @@ function bip(f,d=.3){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain
 // controles
 const K={};let mapaT=0,tRasp=0,hudT=0,lat=0,latv=0,tombo=0,ladoT=1,raspando=false,livreT=9,nRasp=0,semPlaca=false,jogando=false,camP=0,montado=false,yaw=0,pit=.3,dist=1,arr=null,gv=0,recorde=0,metros=0,queda=false,esterco=0;const sus={y:0,v:0,p:0,pv:0};
 const H={x:2,z:0,h:0,v:0},livre=new T.Vector3(),CAMS=['Seguir','360°','1ª pessoa','Livre'];
-for(const k of'GBAKD'){const b=$('b'+k),s=v=>e=>{e.preventDefault();K[k]=v};b.onpointerdown=s(1);b.onpointerup=b.onpointercancel=b.onpointerleave=s(0);b.oncontextmenu=e=>e.preventDefault()}
 // Direção proporcional com retorno ao centro e suporte a multitoque.
 const trilho=$('esq');
 let dedoDirecao=null;
@@ -2516,7 +2515,7 @@ function inclinarPedal(U,ativo){
 }
 const eixoPedal=V3(1,0,0),rolagemPedal=V3(0,0,1),verticalPedal=V3(0,1,0);
 const Hpos=new T.Vector3();let hudAnterior;
-function loop(t){if(largura3D!==innerWidth||altura3D!==innerHeight){if(tela3D.clientWidth!==largura3D||tela3D.clientHeight!==altura3D)rs()}const dt=Math.min(.05,(t-ant)/1000||0);ant=t;
+function loop(t){if(document.body.classList.contains("editHUD")){ant=t;requestAnimationFrame(loop);return}if(largura3D!==innerWidth||altura3D!==innerHeight){if(tela3D.clientWidth!==largura3D||tela3D.clientHeight!==altura3D)rs()}const dt=Math.min(.05,(t-ant)/1000||0);ant=t;
 if(recuperacao)avancaTombo(dt);
 else if(aproximacao)aproximar(dt);else if(jogando&&!cenaRoubo&&!transicaoMoto){
  passo(dt);if(montado&&tombo>0)iniciarTombo(opcaoQueda)
@@ -2570,7 +2569,6 @@ garagem();requestAnimationFrame(loop);
 const css=document.createElement('style');css.textContent=`#painel{position:fixed;inset:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px));background:#0e1621f5;border-radius:20px;border:1px solid #fff3;overflow:auto;padding:14px;z-index:6;touch-action:pan-y}#painel *{touch-action:pan-y}#painel button{display:block;width:100%;margin:7px 0;text-align:left}#painel button.on{background:#e8420f}#emb,#mar{position:fixed;display:flex;gap:10px;bottom:calc(160px + env(safe-area-inset-bottom,0px))}#emb{left:10px}#mar{right:10px}#emb button{width:162px;height:58px}#mar button{width:76px;height:58px}@media(max-height:520px){#emb{left:190px;bottom:14px}#mar{right:180px;bottom:14px}#emb button{width:110px}}`;document.head.appendChild(css);
 $('jogo').insertAdjacentHTML('beforeend','<div class="hud" id="emb"><button id="bEm">EMBREAGEM</button></div><div class="hud" id="mar"><button id="bDn">▼ 1</button><button id="bUp">▲ 1</button></div><div id="painel" hidden></div>');
 $('extra').insertAdjacentHTML('beforeend','<button id="bT">🏍 Motos</button><button id="bS">⚙️ Botões</button>');
-{const b=$('bEm'),solta=()=>K.E=0;b.onpointerdown=e=>{e.preventDefault();K.E=1};b.onpointerup=b.onpointercancel=b.onpointerleave=solta;b.oncontextmenu=e=>e.preventDefault()}
 function passa(d){P.mar=Math.max(1,Math.min(6,P.mar+d));bip(90,.06)}
 for(const[id,d]of[['bUp',1],['bDn',-1]]){$(id).textContent=d>0?'▲ MARCHA':'▼ MARCHA';$(id).onpointerdown=e=>{e.preventDefault();passa(d)}}
 const OPC=[['bG','GRAU'],['bK','CORTE']];
@@ -2584,12 +2582,22 @@ else{if(d.c!=null){S.cfg.auto=d.c==='1';P.mar=1}else S.cfg.off[d.o]=!S.cfg.off[d
 $('bT').onclick=()=>abre('motos');$('bS').onclick=()=>abre('cfg');
 
 // toque com vários dedos: cada dedo segura o próprio botão, sem um soltar o outro
-{const SEGURA={bD:'D',bG:'G',bK:'K',bB:'B',bA:'A',bEm:'E'},botao=t=>{const b=t.target.closest&&t.target.closest('button');return b&&(b.id in SEGURA||b.id==='bUp'||b.id==='bDn')?b:null};
-for(const id of[...Object.keys(SEGURA),'bUp','bDn']){const b=$(id);for(const ev of['onpointerdown','onpointerup','onpointercancel','onpointerleave']){const f=b[ev];if(f)b[ev]=e=>{e.preventDefault();if(e.pointerType!=='touch')f(e)}}}
-const toque=e=>{const novos=[...e.changedTouches].map(botao).filter(Boolean);if(!novos.length)return;if(e.cancelable)e.preventDefault();
-const ativos=new Set([...e.touches].map(botao).filter(Boolean).map(b=>b.id));
-for(const b of novos){const k=SEGURA[b.id];if(k)K[k]=ativos.has(b.id)?1:0;else if(e.type==='touchstart')passa(b.id==='bUp'?1:-1)}};
-for(const t of['touchstart','touchend','touchcancel'])document.addEventListener(t,toque,{passive:false,capture:true});
+{
+const teclas={bD:'D',bG:'G',bK:'K',bB:'B',bA:'A',bEm:'E'};
+for(const [id,k] of Object.entries(teclas)){
+ const b=$(id),dedos=new Set();
+ b.onpointerdown=e=>{
+  e.preventDefault();b.setPointerCapture(e.pointerId);
+  dedos.add(e.pointerId);K[k]=1;
+ };
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
+  if(dedos.delete(e.pointerId)&&!dedos.size)K[k]=0;
+ };
+ b.oncontextmenu=e=>e.preventDefault();
+ const liberar=()=>{dedos.clear();K[k]=0};
+ window.addEventListener('blur',liberar);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)liberar()});
+}
 document.addEventListener('touchmove',e=>{if(!e.target.closest('#cel,#painel,#configGame')&&e.cancelable)e.preventDefault()},{passive:false});
 for(const t of['gesturestart','gesturechange','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false})}
 
@@ -3031,5 +3039,96 @@ menuCfg.addEventListener('keydown',e=>e.stopPropagation());
  btn.onclick=()=>abrir(boxG.hidden);
  document.addEventListener('pointerdown',e=>{if(!boxG.hidden&&!btn.contains(e.target)&&!boxG.contains(e.target))abrir(false)},true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')abrir(false)});
+}</script>
+<style>
+#atalhos{pointer-events:none}#atalhos button,#abrirConfig,#estiloGrau{pointer-events:auto;touch-action:none}
+#jogo button,#esq,#joy{-webkit-touch-callout:none}
+#hudBar{position:fixed;z-index:1000;top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:98vw;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:8px;background:#101827fa;border:1px solid #ffffff40;border-radius:16px;box-shadow:0 4px 18px #0006;font:600 13px system-ui}
+#hudBar[hidden]{display:none}#hudBar.baixo{top:auto;bottom:8px}
+#hudBar button{font-size:13px;padding:9px;background:#29384e;border-radius:10px}
+#hudBar #hudOk{background:#d54211}#hudBar input{width:105px;accent-color:#ff863b;touch-action:none}
+#hudBar label{display:flex;align-items:center;gap:5px}
+.editHUD #jogo [data-mover]{outline:1px dashed #fff9;cursor:grab;touch-action:none}
+.editHUD #jogo .escolhido{outline:3px solid #ffb247;z-index:15}
+.editHUD:not(.pe) #jogo :is(#mar,#emb),.editHUD.pe #jogo #roubar{display:flex!important}
+.editHUD:not(.pe) #roubar{display:none!important}
+.editHUD #jogo #dir{display:grid!important}
+.editHUD #jogo #esq{display:flex!important}
+.editHUD #jogo #joy,.editHUD #jogo #pula,.editHUD #jogo #bG,.editHUD #jogo #bK,.editHUD #jogo #bD{display:block!important}
+.editHUD #jogo #dir,.editHUD #jogo #esq,.editHUD #jogo #joy,.editHUD #jogo #pula{z-index:10}
+.editHUD.pe #jogo :is(#esq,#dir,#mar,#emb),.editHUD:not(.pe) #jogo :is(#joy,#pula){display:none!important}
+.editHUD #jogo #bG{grid-column:1}
+.editHUD #jogo #bE{display:block!important}
+.editHUD #jogo #top,.editHUD #mm{opacity:.4}
+</style>
+<div id="hudBar" hidden>
+<button id="hudModo"></button><label><span id="hudNome"></span> · Opacidade <input type="range" min="10" max="100" id="hudAlpha"><output id="hudPct"></output></label>
+<button id="hudMove" title="Mover barra" aria-label="Mover barra">↕</button>
+<button id="hudReset">Restaurar</button><button id="hudCancel">Cancelar</button><button id="hudOk">Salvar</button></div>
+<script>{
+const ids='bG bK bA bB bD bEm bUp bDn esq joy pula abrirConfig estiloGrau bM bC bP bE roubar'.split(' ');
+const itens=ids.map(id=>$(id)).filter(Boolean),bar=$('hudBar'),alpha=$('hudAlpha'),body=document.body;
+const nomes={esq:'Direção',joy:'Movimento',abrirConfig:'Configurações',estiloGrau:'Manobras',bA:'Acelerar',bG:'Grau',bB:'Freio',bK:'Corte',bD:'Derrapar',bE:'Subir / Descer',bUp:'Marcha +',bDn:'Marcha −'};
+const rotulos={bA:'ACELERA',bB:'FREIO',bG:'GRAU'},anteriores={};
+let layout=S.cfg.hudLivre||{},sel,drag;
+for(const el of itens)el.dataset.mover='';
+function pos(el){
+ const p=layout[el.id];
+ el.style.opacity=p?.a!=null?p.a/100:'';
+ el.style.translate='';
+ if(p?.x==null)return;
+ const r=el.getBoundingClientRect();
+ if(!r.width)return;
+ el.style.translate=(p.x*(innerWidth-r.width)-r.left)+'px '+(p.y*(innerHeight-r.height)-r.top)+'px';
+}
+const aplicar=()=>itens.forEach(pos);
+const obs=new ResizeObserver(aplicar);
+itens.forEach(el=>obs.observe(el));window.addEventListener('resize',aplicar);
+new MutationObserver(aplicar).observe($('dir'),{attributes:true,attributeFilter:['class']});
+function selecionar(el){
+ sel?.classList.remove('escolhido');sel=el;el.classList.add('escolhido');
+ $('hudNome').textContent=nomes[el.id]||el.textContent.trim();
+ alpha.value=layout[el.id]?.a??100;$('hudPct').textContent=alpha.value+'%';
+}
+alpha.oninput=()=>{(layout[sel.id]??={}).a=+alpha.value;pos(sel);$('hudPct').textContent=alpha.value+'%'};
+function modo(pe){
+ body.classList.toggle('pe',pe);$('hudModo').textContent=pe?'A pé ⇄':'Moto ⇄';
+ aplicar();selecionar($(pe?'joy':'bA'));
+}
+const abrir=document.createElement('button');abrir.id='editarHUD';abrir.textContent='✥  Configurar HUD';abrir.style.cssText='width:100%;margin-bottom:7px;text-align:left;background:#243449';
+$('configGame').querySelector('header').after(abrir);
+abrir.onclick=()=>{
+ $('configGame').close();$('listaGrau').hidden=true;window.dispatchEvent(new Event('blur'));
+ for(const id in rotulos){anteriores[id]=$(id).textContent;$(id).textContent=rotulos[id]}
+ layout=JSON.parse(JSON.stringify(S.cfg.hudLivre||{}));body.classList.add('editHUD');bar.hidden=false;modo(false);
+};
+$('hudModo').onclick=()=>modo(!body.classList.contains('pe'));
+$('hudMove').onclick=()=>bar.classList.toggle('baixo');
+$('hudReset').onclick=()=>{layout={};aplicar();selecionar(sel)};
+function fechar(ok){
+ for(const id in anteriores)$(id).textContent=anteriores[id];
+ if(ok){S.cfg.hudLivre=layout;save()}else layout=S.cfg.hudLivre||{};
+ sel.classList.remove('escolhido');body.classList.remove('editHUD','pe');bar.hidden=true;bar.style.visibility='';drag=null;aplicar();
+}
+$('hudCancel').onclick=()=>fechar(false);$('hudOk').onclick=()=>fechar(true);
+for(const ev of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','click','contextmenu','keydown','keyup']){
+ window.addEventListener(ev,e=>{
+  if(bar.hidden||bar.contains(e.target))return;
+  e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
+  if(ev==='keydown'&&e.key==='Escape')fechar(false);
+  if(ev==='pointerdown'&&!drag){
+   const el=e.target.closest('[data-mover]');if(!el)return;
+   selecionar(el);const r=el.getBoundingClientRect();
+   drag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top,w:r.width,h:r.height};
+   el.setPointerCapture(e.pointerId);
+  }else if(drag&&drag.id===e.pointerId){
+   if(ev==='pointermove'){
+    bar.style.visibility='hidden';const p=layout[sel.id]??={};
+    p.x=T.MathUtils.clamp((e.clientX-drag.dx)/Math.max(1,innerWidth-drag.w),0,1);
+    p.y=T.MathUtils.clamp((e.clientY-drag.dy)/Math.max(1,innerHeight-drag.h),0,1);pos(sel);
+   }else if(['pointerup','pointercancel','lostpointercapture'].includes(ev)){bar.style.visibility='';drag=null}
+  }
+ },true)
+}
 }</script>
 </body></html>
