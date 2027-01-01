@@ -164,7 +164,7 @@ const casa=(m,x,zz,w,h,d)=>{bl(m,x,h/2,zz,w,h,d);caixas.push([x,zz,w/2,d/2])};
 const arvore=(x,zz)=>{casa('tronco',x,zz,.6,3,.6);bl('folha',x,4,zz,3.4,2.4,3.4);bl('folha',x,5.6,zz,2,1.4,2)};
 bl(z===3?'mato':'calc',cx,.02,cz,64,.04,64);
 if(z===0)for(let a=0;a<5;a++)for(let b=0;b<5;b++){const x=cx-25.6+a*12.8,zz=cz-25.6+b*12.8,w=8+r()*1.4,d=8+r()*1.4,h=3+(r()*3|0)*2.8,m=['tij','tij','tij','reb','ros','ama'][r()*6|0];casa(m,x,zz,w,h,d);bl('laje',x,h+.12,zz,w+.6,.24,d+.6);
-if(r()<.6)bl('caixa',x+2,h+1,zz-2,1.7,1.5,1.7);if(r()<.4)bl(m,x-1.5,h+1.5,zz+1,w*.55,2.8,d*.55);bl('ferro',x+w/2+.9,3.4,zz,.05,.05,13)}
+if(r()<.6)bl('caixa',x+2,h+1,zz-2,1.7,1.5,1.7);if(r()<.4)bl(m,x-1.5,h+1.5,zz+1,w*.55,2.8,d*.55);}
 if(z===1)for(const[a,b]of[[-16,-16],[16,-16],[-16,16],[16,16]]){const h=14+r()*40,m=['pre','bra','reb','ama'][r()*4|0];casa(m,cx+a,cz+b,23,h,23);bl('laje',cx+a,h+.4,cz+b,24,.8,24);bl('pre',cx+a,h+2,cz+b,8,3,8)}
 if(z===2)for(let a=0;a<3;a++)for(let b=0;b<3;b++){const x=cx-21+a*21,zz=cz-21+b*21;if(r()<.2){arvore(x,zz);continue}casa(['bra','ama','reb','ros'][r()*4|0],x,zz,11,4.5,10);for(let k=0;k<4;k++)bl('telha',x,4.8+k*.5,zz,12-k*2.8,.5,11)}
 if(z===3)for(let k=0;k<14;k++)arvore(cx+r()*58-29,cz+r()*58-29);
@@ -319,11 +319,13 @@ function moverTruque(dt,ativo){
  if(t.tipo&&pedido===t.tipo)t.fase=Math.min(1,t.fase+dt/(t.tipo===3?.94:.76));
  else t.fase=Math.max(0,t.fase-dt/(P.g<.25?.22:.55));
 }
-function poseTruque(fit){
+function poseTruque(fit,grau){
  const a=truque.fase,k=truque.tipo,u=alisaGrau(a),banco=k===3;
  const lado=k===2?-.105:0;
+ const reto=banco?alisaGrau((grau-.38)/.79)*alisaGrau((a-.42)/.58):0;
  const sobe=banco?(fit===AJUSTE_BMW?.51:fit===ajuste18?.62:.585)*alisaGrau(a/.86)+.02*Math.sin(Math.PI*a):k===2?.082*Math.sin(Math.PI*a):.042*u;
- return {a,k,u,banco,delta:V3(lado*u,sobe,banco?.245*alisaGrau((a-.15)/.85):0)};
+ const altura=fit===AJUSTE_BMW?.26:fit===fitBlack?.30:.355;
+ return {a,k,u,banco,reto,grau,delta:V3(lado*u,sobe+(altura-sobe)*reto,banco?.245*alisaGrau((a-.15)/.85)+(fit===ajuste18?.23:.242)*reto:0)};
 }
 function pernaGrau(fit,f,n,p,polo){
  const s=n?-1:1,[,y,z]=fit.quadril;
@@ -331,7 +333,7 @@ function pernaGrau(fit,f,n,p,polo){
  let t=f.a,rota,virar=0;
  if(f.banco){
   t=(t-(n?.22:0))/.78;
-  rota=[[s*.36,banco-.12,z-.12],[s*.285,banco+.14,z-.11],[s*.095,banco,z-.045]];
+  rota=[[s*.36,banco-.12,z-.12],[s*.285,banco+.14,z-.11],[s*.095,banco,z-.045-.22*f.reto]];
   virar=s*.035;
  }else{
   if(n){p.lerp(V3(-.25,fit.pe[1]+.07,fit.pe[2]-.085),f.u);return}
@@ -344,17 +346,18 @@ function pernaGrau(fit,f,n,p,polo){
  p.copy(b).lerp(c,h*h*(3-2*h)).addScaledVector(c.clone().sub(a),.5*h*(1-h)*(1-h)).addScaledVector(d.clone().sub(b),-.5*h*h*(1-h));
  const arco=Math.sin(t*Math.PI);
  polo.lerp(V3(f.k===2?.65-1.7*t:s*((f.banco?.18:.27)+.45*arco),f.banco?.29:.85,f.banco?1:.4),alisaGrau(t*3));
+ if(f.reto)polo.lerp(V3(s*.24,-Math.sin(f.grau),Math.cos(f.grau)),f.reto);
  return QY(virar*alisaGrau(t)).multiply(QX(.12*(1-t)-.3*arco));
 }
 let erroMao=0;
 function pilota(fit,acel,grau,curva,j=semMolejo){zera();
-const fG=truque.fase?poseTruque(fit):null;if(fG)j=semMolejo;
+const fG=truque.fase?poseTruque(fit,grau):null;if(fG)j=semMolejo;
 const viraMesa=bike.userData.mesa?.rotation.y||0;
 const alcanceExtra=Math.max(0,Math.abs(viraMesa)-.22);
 const ombros=Math.sign(viraMesa)*alcanceExtra;
 const M2=v=>v.clone().divideScalar(ALT);
 let k=1;const quadril=()=>ossos[HIPS].position.copy(M2(V3(...fit.quadril).add(fG?fG.delta:V3(0,0,0)).add(V3(-ombros*.09,0,alcanceExtra*.16)).add(V3(0,-.12*(P.reb||0),.1*(P.reb||0))).add(V3(j.x,j.y,j.z).multiplyScalar(k))));quadril();
-const tronco=l=>{rot(HIPS,l*.35,j.yaw*k,j.roll*k*.25+ombros*.56);rot(SPINE,l*.35,-j.yaw*k*.5+ombros*.48+(j.vira||0)*.45,j.roll*k*.4);rot(CHEST,l*.3,-j.yaw*k*.7+ombros*.78+(j.vira||0)*.55,j.roll*k*.35)};
+const tronco=l=>{rot(HIPS,l*(.35+.65*pesoReto),j.yaw*k,j.roll*k*.25+ombros*.56);rot(SPINE,l*.35*(1-pesoReto),-j.yaw*k*.5+ombros*.48+(j.vira||0)*.45,j.roll*k*.4);rot(CHEST,l*.3*(1-pesoReto),-j.yaw*k*.7+ombros*.78+(j.vira||0)*.55,j.roll*k*.35)};
 // mão fechada em volta da manopla: orientação e posição do punho saem do eixo dela
 const garra=[1,-1].map((s,n)=>{const mao=BRACO[n][2],dedo=BRACO[n][3],d0=BP[dedo].clone().sub(BP[mao]).normalize(),p0=V3(-s,0,0);
 const a=V3(s*fit.eixo[0],fit.eixo[1],fit.eixo[2]).normalize(),giro=new T.Quaternion().setFromAxisAngle(a.x>0?a:a.clone().negate(),n?-acel*.95:0);
@@ -370,11 +373,12 @@ return{d0,p0,pm,qm,w,G,pega}});
 // inclina o tronco só o necessário pra mão alcançar o guidão (busca contínua, sem pulos)
 const alc=(BP[5].distanceTo(BP[6])+BP[6].distanceTo(BP[7]))*.88;
 const longe=l=>{tronco(l);return Math.max(...[0,1].map(n=>n===0&&j.tchau>.5?0:noModelo(BRACO[n][0]).p.distanceTo(M2(garra[n].w))))>alc};
-let l=fit.lean+grau*.12+(j.costas||0);if(fG?.banco)l+=(2.05-l)*alisaGrau(fG.a/.70);if(longe(l)&&l<1.05){let a=l,b=1.05;for(let n=0;n<9;n++){const m=(a+b)/2;if(longe(m))a=m;else b=m}l=b}
+const pesoReto=fG?.reto||0;
+let l=fit.lean+grau*.12+(j.costas||0);if(fG?.banco)l+=(2.05-l)*alisaGrau(fG.a/.70);l+=(Math.min(grau,1.57)-l)*pesoReto;if(longe(l)&&l<1.05){let a=l,b=1.05;for(let n=0;n<9;n++){const m=(a+b)/2;if(longe(m))a=m;else b=m}l=b}
 // no limite do braço, o samba do quadril encurta um pouco em vez de soltar ou esticar a mão
 if(longe(l)){let a=0,b=1;for(let n=0;n<9;n++){k=(a+b)/2;quadril();if(longe(l))b=k;else a=k}k=a;quadril()}tronco(l);
-{const cx=(j.cabX||0)+(fG?.u||0)*grau*.5,cz=j.cabZ||0;rot(NECK,-l*.45+j.nod*.5+cx*.5,cz*.45,-cz*.5);
-rot(HEAD,-l*.45+j.nod*.5+cx,cz*.8+(j.tchau||0)*.6-(j.vira||0)*.2,curva*.3-cz*.55)}
+{const cx=(j.cabX||0)+(fG?.u||0)*grau*.5,cz=j.cabZ||0;rot(NECK,(-l*.45+j.nod*.5+cx*.5)*(1-pesoReto),cz*.45,-cz*.5);
+rot(HEAD,(-l*.45+j.nod*.5+cx)*(1-pesoReto),cz*.8+(j.tchau||0)*.6-(j.vira||0)*.2,curva*.3-cz*.55)}
 erroMao=0;
 BRACO.forEach(([om,co,mao,dedo],n)=>{const s=n?-1:1,g=garra[n],puxa=n?acel:0,tchau=n?0:j.tchau;
 const alvo=g.w.clone();let qm=g.qm;if(tchau>0){alvo.lerp(V3(.52+j.x,1.55+j.y+j.nod*.5,-.05),tchau);qm=g.qm.clone().slerp(mira(g.d0,g.p0,V3(.2+j.roll,1,.1).normalize(),V3(0,0,1)),tchau)}
@@ -626,7 +630,7 @@ function pneuMT(frente,raio){
   mapa.wrapS=T.RepeatWrapping;mapa.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());
   borrachaMT=new T.MeshStandardMaterial({color:0x25272a,map:mapa,bumpMap:mapa,bumpScale:.0019,roughness:.74,metalness:0});
  }
- const largura=frente?.102:.148,base=frente?.226:.242;
+ const largura=frente?.097:.14,base=frente?.226:.242;
  const perfil=[];
  for(let j=0;j<=40;j++){
   const t=j*Math.PI/40;
