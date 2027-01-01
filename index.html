@@ -153,10 +153,16 @@ const atributosBR=new T.InterleavedBuffer(bin(cidadeBR[0],Float32Array),8);
 for(const [nome,tam,offset] of [['position',3,0],['normal',3,3],['uv',2,6]])
  malhaBR.setAttribute(nome,new T.InterleavedBufferAttribute(atributosBR,tam,offset));
 malhaBR.setIndex(new T.BufferAttribute(bin(cidadeBR[1],Uint16Array),1));
+// Recorta o tabuleiro da ponte que também vinha na malha original.
+for(let i=0;i<atributosBR.count;i++){
+ const v=atributosBR.array,j=i*8;
+ if(v[j]>125&&Math.abs(v[j+2]-6-(v[j]-107)*.071)<12)v[j]=125;
+}
 const limiteBR=bin(cidadeBR[2],Uint8Array);
 function bate(x,z,r=0){
  const a=Math.floor((x+266)*2),b=Math.floor((z+233)*2);
- if(x>=217)return bloqueioF(x,z,r);
+ if(x>120-r)return true;
+ if(x>=57&&x<=100&&z>=9&&z<=57)return Math.abs(x-77)<16.65+r&&Math.abs(z-33)<16.65+r;
  return a<0||a>=1024||b<0||b>=1024||limiteBR[b*1024+a]<=16*r+3;
 }
 function texturaBR(k){
@@ -177,7 +183,7 @@ oceano.rotation.x=-Math.PI/2;
  }
  for(const linha of cidadeBR[3])for(let j=1;j<linha.length;j++){
   const x=linha[j-1][0]-266,z=linha[j-1][1]-233,dx=linha[j][0]-266-x,dz=linha[j][1]-233-z;
-  const len=Math.hypot(dx,dz),a=dx/len,b=dz/len;
+  const total=Math.hypot(dx,dz),a=dx/total,b=dz/total,len=linha[j][0]-266>150?11:total;
   ruasBR.push({x,z,a,b,len});
   quad(piso,x,z,a,b,-1,len+1,4.25,0);
   for(const lado of [-1,1])quad(bordas,x-b*lado*3.94,z+a*lado*3.94,a,b,4,len-4,.075,.004);
@@ -230,7 +236,9 @@ const bairroBR=(()=>{
  oitão.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,.5,1,0,0,1,0,.5,1],2));oitão.computeVertexNormals();
  const geos=[box(1,1,1),copa,new T.CylinderGeometry(.63,1,1,8),oitão],mats=[reboco,vidro,luz,teto,verde],grupos=new Map(),setores=[];
  const obj=new T.Object3D(),cor=new T.Color();
+ let ocultar=false;
  function add(x,y,z,w,h,d,c,ang=0,material=0,geo=0,det=0,rx=0){
+  if(ocultar)return;
   const ix=Math.floor(x/64),iz=Math.floor(z/64),key=[ix,iz,material,geo,det].join(',');
   if(!grupos.has(key))grupos.set(key,{ix,iz,material,geo,det,itens:[]});
   obj.position.set(x,y,z);obj.rotation.set(rx,ang,0,'YXZ');obj.scale.set(w,h,d);obj.updateMatrix();
@@ -243,6 +251,7 @@ const bairroBR=(()=>{
  }
  const cores=[0xf2d49c,0xf3ece0,0x508888,0xbd5940,0x759fc2,0xd98c53,0xacf0d0,0xe4b7aa,0x5e8293,0xe1bd59,0xece1c6];
  for(const [x,z,a,b,w,d] of cidadeBR[4]){
+  ocultar=x>51&&x<107&&z>6&&z<61;
   const ang=-Math.atan2(b,a),andares=pick([1,1,2,2,2,3,3,4]),h=andares*3.15,f=-d/2;
   const tinta=pick(cores),moldura=pick([0xeee8d9,0xfff4db,0xb9b7ac]),aco=pick([0x263941,0x37494d,0x353738]),madeira=pick([0x80452a,0x623e2b,0x9f6040]);
   const parte=(u,y,v,l,alt,p,c,m=0,det=0,rx=0)=>add(x+a*u-b*v,y,z+b*u+a*v,l,alt,p,c,ang,m,0,det,rx);
@@ -305,6 +314,29 @@ const bairroBR=(()=>{
     const t=j*2.4,r=j?.98:0;
     plantar(tx+r*Math.cos(t),alt+(j?rnd()-.4:.98),tz+r*Math.sin(t),1.19,1.1,1.25,pick([0x37672c,0x508b32,0x6c9734,0x284f21]),t,4,1);
    }
+  }
+ }
+ // Fachadas escalonadas na base de uma única encosta, com vãos e lajes.
+ ocultar=false;
+ for(let face=0;face<4;face++){
+  const a=face*Math.PI/2,C=Math.cos(a),S=Math.sin(a);
+  for(let i=0;i<5;i++){
+   const u=(i-2)*5.48,dist=13.72,corF=[0xb95839,0xe7bc78,0x418886,0xd38155,0x96b6bf,0xe6d6bc];
+   const peca=(dx,y,d,w,h,l,c,m=0,g=0,det=0)=>add(77+(u+dx)*C+(dist+d)*S,y,33-(u+dx)*S+(dist+d)*C,w,h,l,c,a,m,g,det);
+   const n=1+(i*7+face*3+Math.floor(i/3))%3,h=n*2.8;
+   for(let andar=0;andar<n;andar++){
+    const y=andar*2.8;
+    peca(0,y+1.4,0,5.43,2.8,5.4,corF[(i*3+face+andar*2)%6]);
+    peca(0,y+2.79,0,5.49,.16,5.78,0xada498);
+    for(const dx of [-1.32,1.32]){
+     const porta=!andar&&dx<0,cy=y+(porta?1.09:1.52);
+     peca(dx,cy,2.72,1.58,porta?2.18:1.45,.09,0xefe1c8);
+     peca(dx,cy,2.79,1.38,porta?2.14:1.23,.065,porta?0x55342a:0x203747,porta?0:(i+face+andar)%4?1:2);
+     if(!porta)peca(dx,cy,2.84,.065,1.24,.05,0xd7cabb,0,0,1);
+    }
+   }
+   if(i%2)peca(1,h+.65,1,.75,1.14,.75,0x245e94,0,2);
+   else for(let k=0;k<5;k++)peca(-1+.45*Math.sin(k*2),h+.46,1.4+.37*Math.cos(k*2),.58,.62,.62,0x478644,4,1);
   }
  }
  for(let i=0;i<12;i++){
@@ -394,39 +426,27 @@ oceano.position.y=-.13;oceano.material=new T.ShaderMaterial({
  };
 }
 
-// Continuação da ponte da Orla. A mesma planta serve à colisão, ao radar e ao resgate.
-const lotesF=[],viasF=[{x:218,z:14,a:1,b:0,len:14}];
-for(let i=0;i<4;i++){
- viasF.push({x:232+40*i,z:-26,a:0,b:1,len:80});
- if(i<3){
-  viasF.push({x:232,z:-26+40*i,a:1,b:0,len:120});
-  for(let j=0;j<2;j++)lotesF.push({x:252+i*40,z:-6+j*40,ang:[1,2,0,3,2,1][2*i+j]*Math.PI/2});
- }
-}
-function bloqueioF(x,z,r){
- if(x<228+r&&Math.abs(z-14)<=3.86-r)return false;
- if(x<228+r||x>356-r||z< -30+r||z>58-r)return true;
- return lotesF.some(l=>Math.abs(x-l.x)<16.95+r&&Math.abs(z-l.z)<16.95+r);
-}
+// Um único morro no quarteirão entre o Centro e a Orla.
+const lotesF=[{x:77,z:33,ang:0}];
 const encosta=(()=>{
  const area=new T.Group();sc.add(area);
- const concreto=mat(0xb2a594),muro=mat(0x928679);
- function bloco(x,y,z,w,h,d,m){
-  const o=mesh(box(w,h,d),m,x,y,z,area);o.castShadow=false;o.receiveShadow=true;return o;
- }
- function rua(x,z,w,d){
-  const o=bloco(x,-3,z,w,6,d,asf),uv=o.geometry.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/1200,uv.getY(i)*d/1200);
- }
- rua(292,14,128,88);rua(223.5,14,9,8.4);
- for(const s of [-1,1])bloco(223.5,.32,14+s*4,9,.64,.25,concreto);
- for(const z of [-30,58])bloco(292,.39,z,128,.78,.25,muro);
- bloco(356,.39,14,.25,.78,88,muro);
- for(const z of [-10,38])bloco(228,.39,z,.25,.78,39.6,muro);
- for(const l of lotesF){
-  bloco(l.x,.052,l.z,34,.11,34,concreto);
-  bloco(l.x,.21,l.z,31,.38,31,muro);
- }
+ const piso=mesh(box(40,.02,46),asf,77,-.009,33,area);
+ const uvPiso=piso.geometry.attributes.uv;
+ for(let i=0;i<uvPiso.count;i++)uvPiso.setXY(i,uvPiso.getX(i)*40/1200,uvPiso.getY(i)*46/1200);
+ piso.receiveShadow=true;
+ const base=mesh(box(33,.24,33),mat(0x998575),77,.1,33,area);base.receiveShadow=true;
+ // Reservatório aberto na laje com água animada e respingos do cano.
+ const tanque=mat(0x276c91);
+ const borda=mesh(new T.CylinderGeometry(1,1,.85,20,1,true),tanque,66.04,3.34,48.05,area);
+ const agua=mesh(new T.CircleGeometry(.99,20),oceano.material,66.04,3.68,48.05,area);
+ agua.rotation.x=-Math.PI/2;
+ const cano=mat(0xaaaa9a);
+ mesh(box(.09,1.45,.09),cano,66.04,3.61,47,area);
+ mesh(box(.09,.09,.94),cano,66.04,4.3,47.45,area);
+ const gotas=new T.BufferGeometry(),xyz=new Float32Array(72);
+ gotas.setAttribute('position',new T.BufferAttribute(xyz,3));
+ const spray= new T.Points(gotas,new T.PointsMaterial({color:0xc6f4ff,size:.06}));
+ spray.position.set(66.04,3.68,47.94);spray.frustumCulled=false;area.add(spray);
  const geos=[],tentativa=[0,0];let material;
  function solicitar(i){
   if(geos[i]||performance.now()<tentativa[i])return;
@@ -438,23 +458,34 @@ const encosta=(()=>{
  window.receberEncosta=(nivel,n,base)=>{
   const raw=bin(base,Int16Array),v=new Float32Array(n*8);
   for(let i=0;i<v.length;i++)v[i]=i%8<6?raw[i]/32767:.5+.5*raw[i]/32767;
+  // Ruído coerente nos vértices duplicados, sem abrir emendas UV.
+  for(let j=0;j<v.length;j+=8)v[j+1]+=.0013*Math.sin(v[j]*93)*Math.cos(v[j+2]*81);
   const geo=new T.BufferGeometry(),buf=new T.InterleavedBuffer(v,8);
   for(const [key,size,off] of [['position',3,0],['normal',3,3],['uv',2,6]])geo.setAttribute(key,new T.InterleavedBufferAttribute(buf,size,off));
   geo.setIndex(new T.BufferAttribute(new Uint16Array(raw.buffer,n*16),1));geo.computeBoundingSphere();geos[nivel]=geo;
   if(!nivel){
    const carregar=k=>{const t=texturaMoto('favela-'+k+'.jpg');t.flipY=false;return t};
-   const rm=carregar('rm');material=mat(0xffffff,{map:carregar('cor'),normalMap:carregar('normal'),roughnessMap:rm,roughness:1,side:T.DoubleSide});
+   const rm=carregar('rm');material=mat(0xffffff,{map:carregar('cor'),normalMap:carregar('normal'),roughnessMap:rm,metalnessMap:rm,metalness:.28,roughness:.92,side:T.DoubleSide});
    for(const l of lotesF){
-    const o=mesh(geo,material,l.x,.28,l.z,area);o.scale.set(37,35,33);o.rotation.y=l.ang;o.receiveShadow=true;l.o=o;
+    const o=mesh(geo,material,l.x,.28,l.z,area);o.scale.set(32,36,29);o.rotation.y=l.ang;o.receiveShadow=true;l.o=o;
    }
   }
  };
  return (x,z)=>{
-  area.visible=(x-292)**2+(z-14)**2<275**2;
+  const dist=(x-77)**2+(z-33)**2;
+  area.visible=dist<186**2;
+  spray.visible=dist<44**2;
+  if(spray.visible){
+   for(let i=0;i<24;i++){
+    const t=(tempoMar.value*2.8+i/24)%1;
+    xyz[3*i]=.024*Math.sin(i*3);xyz[3*i+1]=.6*(1-t*t);xyz[3*i+2]=.12*t;
+   }
+   gotas.attributes.position.needsUpdate=true;
+  }
   if(!area.visible)return;
   solicitar(0);
   if(!geos[0])return;
-  if(x>120)solicitar(1);
+  if(dist<80**2)solicitar(1);
   for(const l of lotesF){
    const d=(x-l.x)**2+(z-l.z)**2,o=l.o;
    o.castShadow=d<65**2;
@@ -463,7 +494,8 @@ const encosta=(()=>{
   }
  };
 })();
-const viasResgate=ruasBR.concat(viasF);
+const viasResgate=ruasBR;
+mesh(box(.56,.83,8.5),mat(0xcfc8bc),120.3,.4,6.85).rotation.y=-.07;
 function viaBR(x,z){
  let best=Infinity,p;
  for(const r of viasResgate){
@@ -1619,7 +1651,7 @@ acel+=((corta?(aberto?1:.05):A&&montado&&!(embT>.12)?.65*forca:0)-acel)*Math.min
 const alvoR=corta?(aberto?b[3]:b[3]*.45):P.v<1?(A&&montado?b[3]*.6:1200):b[3]*(P.mar===1?.2+.75*(f%1):.55+.42*(f%1));const rm=corta?alvoR:emb?(A&&montado?b[3]:1200):P.v<1?(A&&montado?b[3]*.6:1200):b[3]*Math.max(A?.25:.1,Math.min(1,P.v/lim));P.preso=!corta&&A&&montado&&(man?(emb?P.rpm>b[3]*.97:P.v>=lim*.985):P.v>=max*.98);P.rpm+=((man?rm:alvoR)-P.rpm)*Math.min(1,dt*(corta?22:9));corteSeco=aberto&&P.rpm>b[3]*.9&&(cT*26|0)%2===1;
 if(corteSeco)P.rpm=b[3]*.88;
 if(mis){const m=MS[mis.i];if(m[2]==='vel'&&P.v*3.6>=m[3])fim(1);else if(m[2]==='grau'){if(P.g>.4)mis.n+=P.v*dt;else mis.n=0;if(mis.n>=m[3])fim(1)}else if(m[2]==='ir'){if(Math.hypot(H.x-alvo.position.x,H.z-alvo.position.z)<6){bip(660,.15);if(++mis.n>=m[3])fim(1);else ponto()}if(mis&&mis.t&&(mis.t-=dt)<=0)fim(0)}}
-at-=dt;if((hudT-=dt)<=0&&(hudT=.1)){const valorHud=`<div style="font-size:34px">${P.v*3.6|0} <small>km/h</small></div>${P.mar}ª${P.preso&&!S.cfg.auto&&P.mar<6?' <span style="color:#ffcc00">TROQUE ▲</span>':''} · <span style="color:${corta&&P.rpm>b[3]*.82?'#ff3b30':'#fff'}">${P.rpm|0} rpm${corta?' ✂️ CORTANDO':''}</span><br>R$ ${S.din} · ${(montado?P:H).x>=228?'Favela':H.x>90?'Orla':H.z< -72?'Estádio':H.z>80?'Bairro':'Centro'}<br>${P.g>.2?`<div style="font-size:11px">Equilíbrio ${lat>.15?'◀':lat<-.15?'▶':''}</div><div class="barra" style="width:90px;height:6px"><i style="width:${Math.max(0,1-Math.abs(lat))*100}%;background:${Math.abs(lat)>.65?'#f22':Math.abs(lat)>.35?'#fd0':'#2d6'}"></i></div><div style="font-size:11px">Grau ${metros|0} m · recorde ${recorde|0} m</div>`:''}${mis?(MS[mis.i][2]==='grau'?`Grau ${mis.n|0} m`:MS[mis.i][2]==='ir'?`Pontos ${mis.n}/${MS[mis.i][3]} ${mis.t?'· '+(mis.t|0)+'s':''}`:'Acelera!'):''}<div style="max-width:220px;font-size:13px">${at>0?aviso:''}</div>`;if(valorHud!==hudAnterior)$('top').innerHTML=hudAnterior=valorHud}
+at-=dt;if((hudT-=dt)<=0&&(hudT=.1)){const valorHud=`<div style="font-size:34px">${P.v*3.6|0} <small>km/h</small></div>${P.mar}ª${P.preso&&!S.cfg.auto&&P.mar<6?' <span style="color:#ffcc00">TROQUE ▲</span>':''} · <span style="color:${corta&&P.rpm>b[3]*.82?'#ff3b30':'#fff'}">${P.rpm|0} rpm${corta?' ✂️ CORTANDO':''}</span><br>R$ ${S.din} · ${Math.abs((montado?P:H).x-77)<24&&Math.abs((montado?P:H).z-33)<25?'Favela':H.x>90?'Orla':H.z< -72?'Estádio':H.z>80?'Bairro':'Centro'}<br>${P.g>.2?`<div style="font-size:11px">Equilíbrio ${lat>.15?'◀':lat<-.15?'▶':''}</div><div class="barra" style="width:90px;height:6px"><i style="width:${Math.max(0,1-Math.abs(lat))*100}%;background:${Math.abs(lat)>.65?'#f22':Math.abs(lat)>.35?'#fd0':'#2d6'}"></i></div><div style="font-size:11px">Grau ${metros|0} m · recorde ${recorde|0} m</div>`:''}${mis?(MS[mis.i][2]==='grau'?`Grau ${mis.n|0} m`:MS[mis.i][2]==='ir'?`Pontos ${mis.n}/${MS[mis.i][3]} ${mis.t?'· '+(mis.t|0)+'s':''}`:'Acelera!'):''}<div style="max-width:220px;font-size:13px">${at>0?aviso:''}</div>`;if(valorHud!==hudAnterior)$('top').innerHTML=hudAnterior=valorHud}
 if((mapaT-=dt)<=0){mapaT=movel3D?1/12:1/20;mapa()}}
 // o mapa usa x espelhado para combinar com a câmera
 let ant=0,giro=0;
@@ -3182,10 +3214,9 @@ if(radarBR.naturalWidth){
  mm.save();mm.scale(-k,k);mm.drawImage(radarBR,-266-e.x,-233-e.z,512,512);mm.restore();
 }
 
-if(e.x>134){
- ret(292,14,128,88,'#646365');ret(223.5,14,9,8,'#646365');
- for(const l of lotesF){ret(l.x,l.z,34,34,'#d1b785');ret(l.x,l.z,31,31,'#a54f34')}
-}
+ret(185,12,120,22,'#15596c');
+ret(77,33,39,39,'#b8b7a7');ret(77,33,33,33,'#bd6842');
+for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)ret(77+i*10,33+j*10,8,8,(i+j)%2?'#8e4030':'#e79c62');
 if(alvo.visible){let x=X_(alvo.position.x),y=Y(alvo.position.z);const l=Math.hypot(x,y);if(l>46){x*=46/l;y*=46/l}mm.fillStyle='#fd0';mm.beginPath();mm.arc(x,y,5,0,7);mm.fill()}
 pedestres.marcarRadar(mm,X_,Y);
 mm.setTransform(3,0,0,3,165,165);mm.fillStyle='#ff3b1f';mm.strokeStyle='#fff';mm.lineWidth=1.5;mm.beginPath();mm.moveTo(0,-7);mm.lineTo(5,6);mm.lineTo(0,3);mm.lineTo(-5,6);mm.closePath();mm.fill();mm.stroke()}
@@ -3675,8 +3706,12 @@ function retomar(r){
  $('dir').classList.toggle('moto',montado);$('bC').textContent='📷 '+CAMS[camP];
  $('bE').textContent=montado?'🚶 Descer':'🏍 Subir';$('bA').textContent=montado?'ACELERA':'ANDAR';
  $('bB').textContent=montado?'FREIO':'VOLTAR';$('bG').textContent=montado?'GRAU':'CORRER';
+ if(alvo.visible&&bate(alvo.position.x,alvo.position.z,.5))ponto();
  if(!r.cidade||bate(P.x,P.z,.5)||bate(H.x,H.z,.3)){
-  inicioBR();if(montado){H.x=P.x;H.z=P.z}
+  if(r.cidade&&(P.x>120||H.x>120||Math.hypot(P.x-77,P.z-33)<25)){
+   Object.assign(P,{x:77,z:55,h:Math.PI,v:0});
+   Object.assign(H,{x:78.5,z:55,h:Math.PI,v:0});yaw=0;pit=.3;
+  }else inicioBR();if(montado){H.x=P.x;H.z=P.z}
   if(alvo.visible)ponto();
   if(camP===3){camP=0;$('bC').textContent='📷 '+CAMS[0]}
  }else pedestres.retomarPM(r.pm);
