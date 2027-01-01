@@ -156,7 +156,8 @@ malhaBR.setIndex(new T.BufferAttribute(bin(cidadeBR[1],Uint16Array),1));
 const limiteBR=bin(cidadeBR[2],Uint8Array);
 function bate(x,z,r=0){
  const a=Math.floor((x+266)*2),b=Math.floor((z+233)*2);
- return x>218.8-r||a<0||a>=1024||b<0||b>=1024||limiteBR[b*1024+a]<=16*r+3;
+ if(x>=217)return bloqueioF(x,z,r);
+ return a<0||a>=1024||b<0||b>=1024||limiteBR[b*1024+a]<=16*r+3;
 }
 function texturaBR(k){
  const t=texturaMoto('cidade-'+k+'.jpg');t.flipY=false;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());return t;
@@ -235,6 +236,11 @@ const bairroBR=(()=>{
   obj.position.set(x,y,z);obj.rotation.set(rx,ang,0,'YXZ');obj.scale.set(w,h,d);obj.updateMatrix();
   grupos.get(key).itens.push([obj.matrix.clone(),c]);
  }
+ // Só na montagem do bairro. Mantém a sequência aleatória das casas seguintes.
+ const calcadas=cidadeBR[5].filter(r=>r[4]===1);
+ function sobreCalcada(x,z,raio){
+  return calcadas.some(([a,b,w,d])=>x>=a-raio&&x<=a+w+raio&&z>=b-raio&&z<=b+d+raio);
+ }
  const cores=[0xf2d49c,0xf3ece0,0x508888,0xbd5940,0x759fc2,0xd98c53,0xacf0d0,0xe4b7aa,0x5e8293,0xe1bd59,0xece1c6];
  for(const [x,z,a,b,w,d] of cidadeBR[4]){
   const ang=-Math.atan2(b,a),andares=pick([1,1,2,2,2,3,3,4]),h=andares*3.15,f=-d/2;
@@ -293,17 +299,19 @@ const bairroBR=(()=>{
   }
   if(rnd()<.67){
    const tx=x+a*(w*.43)-b*(f-1.55),tz=z+b*w*.43+a*(f-1.55),alt=3.2+rnd()*1.7;
-   add(tx,alt/2,tz,.16,alt,.16,0x6a472e,0,0,2);
+   const plantar=sobreCalcada(tx,tz,.16)?()=>{}:add;
+   plantar(tx,alt/2,tz,.16,alt,.16,0x6a472e,0,0,2);
    for(let j=0;j<8;j++){
     const t=j*2.4,r=j?.98:0;
-    add(tx+r*Math.cos(t),alt+(j?rnd()-.4:.98),tz+r*Math.sin(t),1.19,1.1,1.25,pick([0x37672c,0x508b32,0x6c9734,0x284f21]),t,4,1);
+    plantar(tx+r*Math.cos(t),alt+(j?rnd()-.4:.98),tz+r*Math.sin(t),1.19,1.1,1.25,pick([0x37672c,0x508b32,0x6c9734,0x284f21]),t,4,1);
    }
   }
  }
  for(let i=0;i<12;i++){
   const t=i*Math.PI/6+.27,x=-58+15*Math.cos(t),z=44+13*Math.sin(t);
-  add(x,2,z,.25,4,.25,0x724737,0,0,2);
-  for(let j=0;j<9;j++)add(x+1.32*Math.sin(j*2.4),4+rnd()*2,z+1.32*Math.cos(j*2.4),1.7,1.55,1.7,pick([0x34601b,0x53802a,0x45791c]),j,4,1);
+  const plantar=sobreCalcada(x,z,.25)?()=>{}:add;
+  plantar(x,2,z,.25,4,.25,0x724737,0,0,2);
+  for(let j=0;j<9;j++)plantar(x+1.32*Math.sin(j*2.4),4+rnd()*2,z+1.32*Math.cos(j*2.4),1.7,1.55,1.7,pick([0x34601b,0x53802a,0x45791c]),j,4,1);
  }
  for(const {ix,iz,material,geo,det,itens} of grupos.values()){
   // O Three r128 consulta o volume da geometria, sem incluir as instâncias.
@@ -386,15 +394,79 @@ oceano.position.y=-.13;oceano.material=new T.ShaderMaterial({
  };
 }
 
-// Final da ponte.
-for(let i=-1;i<=1;i++){
- const def=mesh(box(.46,.78,2.7),mat(0xddddcf),219.7,.39,14+i*2.8);
- def.rotation.y=-.07;
- mesh(box(.49,.18,2.72),mat(0xeb641d),219.7,.54,14+i*2.8).rotation.y=-.07;
+// Continuação da ponte da Orla. A mesma planta serve à colisão, ao radar e ao resgate.
+const lotesF=[],viasF=[{x:218,z:14,a:1,b:0,len:14}];
+for(let i=0;i<4;i++){
+ viasF.push({x:232+40*i,z:-26,a:0,b:1,len:80});
+ if(i<3){
+  viasF.push({x:232,z:-26+40*i,a:1,b:0,len:120});
+  for(let j=0;j<2;j++)lotesF.push({x:252+i*40,z:-6+j*40,ang:[1,2,0,3,2,1][2*i+j]*Math.PI/2});
+ }
 }
+function bloqueioF(x,z,r){
+ if(x<228+r&&Math.abs(z-14)<=3.86-r)return false;
+ if(x<228+r||x>356-r||z< -30+r||z>58-r)return true;
+ return lotesF.some(l=>Math.abs(x-l.x)<16.95+r&&Math.abs(z-l.z)<16.95+r);
+}
+const encosta=(()=>{
+ const area=new T.Group();sc.add(area);
+ const concreto=mat(0xb2a594),muro=mat(0x928679);
+ function bloco(x,y,z,w,h,d,m){
+  const o=mesh(box(w,h,d),m,x,y,z,area);o.castShadow=false;o.receiveShadow=true;return o;
+ }
+ function rua(x,z,w,d){
+  const o=bloco(x,-3,z,w,6,d,asf),uv=o.geometry.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/1200,uv.getY(i)*d/1200);
+ }
+ rua(292,14,128,88);rua(223.5,14,9,8.4);
+ for(const s of [-1,1])bloco(223.5,.32,14+s*4,9,.64,.25,concreto);
+ for(const z of [-30,58])bloco(292,.39,z,128,.78,.25,muro);
+ bloco(356,.39,14,.25,.78,88,muro);
+ for(const z of [-10,38])bloco(228,.39,z,.25,.78,39.6,muro);
+ for(const l of lotesF){
+  bloco(l.x,.052,l.z,34,.11,34,concreto);
+  bloco(l.x,.21,l.z,31,.38,31,muro);
+ }
+ const geos=[],tentativa=[0,0];let material;
+ function solicitar(i){
+  if(geos[i]||performance.now()<tentativa[i])return;
+  tentativa[i]=Infinity;
+  const el=document.createElement('script');el.src='favela'+i+'.js';
+  el.onerror=()=>{tentativa[i]=performance.now()+5000;el.remove()};
+  el.onload=()=>el.remove();document.head.appendChild(el);
+ }
+ window.receberEncosta=(nivel,n,base)=>{
+  const raw=bin(base,Int16Array),v=new Float32Array(n*8);
+  for(let i=0;i<v.length;i++)v[i]=i%8<6?raw[i]/32767:.5+.5*raw[i]/32767;
+  const geo=new T.BufferGeometry(),buf=new T.InterleavedBuffer(v,8);
+  for(const [key,size,off] of [['position',3,0],['normal',3,3],['uv',2,6]])geo.setAttribute(key,new T.InterleavedBufferAttribute(buf,size,off));
+  geo.setIndex(new T.BufferAttribute(new Uint16Array(raw.buffer,n*16),1));geo.computeBoundingSphere();geos[nivel]=geo;
+  if(!nivel){
+   const carregar=k=>{const t=texturaMoto('favela-'+k+'.jpg');t.flipY=false;return t};
+   const rm=carregar('rm');material=mat(0xffffff,{map:carregar('cor'),normalMap:carregar('normal'),roughnessMap:rm,roughness:1,side:T.DoubleSide});
+   for(const l of lotesF){
+    const o=mesh(geo,material,l.x,.28,l.z,area);o.scale.set(37,35,33);o.rotation.y=l.ang;o.receiveShadow=true;l.o=o;
+   }
+  }
+ };
+ return (x,z)=>{
+  area.visible=(x-292)**2+(z-14)**2<275**2;
+  if(!area.visible)return;
+  solicitar(0);
+  if(!geos[0])return;
+  if(x>120)solicitar(1);
+  for(const l of lotesF){
+   const d=(x-l.x)**2+(z-l.z)**2,o=l.o;
+   o.castShadow=d<65**2;
+   const raio=(movel3D?38:62)+(o.geometry===geos[1]?5:0);
+   o.geometry=geos[1]&&d<raio*raio?geos[1]:geos[0];
+  }
+ };
+})();
+const viasResgate=ruasBR.concat(viasF);
 function viaBR(x,z){
  let best=Infinity,p;
- for(const r of ruasBR){
+ for(const r of viasResgate){
   const u=T.MathUtils.clamp((x-r.x)*r.a+(z-r.z)*r.b,0,r.len);
   const px=r.x+r.a*u,pz=r.z+r.b*u,d=(x-px)**2+(z-pz)**2;
   if(d<best&&!bate(px,pz,1.5)){p={x:px,z:pz,h:Math.atan2(r.a,r.b)};best=d}
@@ -1547,7 +1619,7 @@ acel+=((corta?(aberto?1:.05):A&&montado&&!(embT>.12)?.65*forca:0)-acel)*Math.min
 const alvoR=corta?(aberto?b[3]:b[3]*.45):P.v<1?(A&&montado?b[3]*.6:1200):b[3]*(P.mar===1?.2+.75*(f%1):.55+.42*(f%1));const rm=corta?alvoR:emb?(A&&montado?b[3]:1200):P.v<1?(A&&montado?b[3]*.6:1200):b[3]*Math.max(A?.25:.1,Math.min(1,P.v/lim));P.preso=!corta&&A&&montado&&(man?(emb?P.rpm>b[3]*.97:P.v>=lim*.985):P.v>=max*.98);P.rpm+=((man?rm:alvoR)-P.rpm)*Math.min(1,dt*(corta?22:9));corteSeco=aberto&&P.rpm>b[3]*.9&&(cT*26|0)%2===1;
 if(corteSeco)P.rpm=b[3]*.88;
 if(mis){const m=MS[mis.i];if(m[2]==='vel'&&P.v*3.6>=m[3])fim(1);else if(m[2]==='grau'){if(P.g>.4)mis.n+=P.v*dt;else mis.n=0;if(mis.n>=m[3])fim(1)}else if(m[2]==='ir'){if(Math.hypot(H.x-alvo.position.x,H.z-alvo.position.z)<6){bip(660,.15);if(++mis.n>=m[3])fim(1);else ponto()}if(mis&&mis.t&&(mis.t-=dt)<=0)fim(0)}}
-at-=dt;if((hudT-=dt)<=0&&(hudT=.1)){const valorHud=`<div style="font-size:34px">${P.v*3.6|0} <small>km/h</small></div>${P.mar}ª${P.preso&&!S.cfg.auto&&P.mar<6?' <span style="color:#ffcc00">TROQUE ▲</span>':''} · <span style="color:${corta&&P.rpm>b[3]*.82?'#ff3b30':'#fff'}">${P.rpm|0} rpm${corta?' ✂️ CORTANDO':''}</span><br>R$ ${S.din} · ${H.x>90?'Orla':H.z< -72?'Estádio':H.z>80?'Bairro':'Centro'}<br>${P.g>.2?`<div style="font-size:11px">Equilíbrio ${lat>.15?'◀':lat<-.15?'▶':''}</div><div class="barra" style="width:90px;height:6px"><i style="width:${Math.max(0,1-Math.abs(lat))*100}%;background:${Math.abs(lat)>.65?'#f22':Math.abs(lat)>.35?'#fd0':'#2d6'}"></i></div><div style="font-size:11px">Grau ${metros|0} m · recorde ${recorde|0} m</div>`:''}${mis?(MS[mis.i][2]==='grau'?`Grau ${mis.n|0} m`:MS[mis.i][2]==='ir'?`Pontos ${mis.n}/${MS[mis.i][3]} ${mis.t?'· '+(mis.t|0)+'s':''}`:'Acelera!'):''}<div style="max-width:220px;font-size:13px">${at>0?aviso:''}</div>`;if(valorHud!==hudAnterior)$('top').innerHTML=hudAnterior=valorHud}
+at-=dt;if((hudT-=dt)<=0&&(hudT=.1)){const valorHud=`<div style="font-size:34px">${P.v*3.6|0} <small>km/h</small></div>${P.mar}ª${P.preso&&!S.cfg.auto&&P.mar<6?' <span style="color:#ffcc00">TROQUE ▲</span>':''} · <span style="color:${corta&&P.rpm>b[3]*.82?'#ff3b30':'#fff'}">${P.rpm|0} rpm${corta?' ✂️ CORTANDO':''}</span><br>R$ ${S.din} · ${(montado?P:H).x>=228?'Favela':H.x>90?'Orla':H.z< -72?'Estádio':H.z>80?'Bairro':'Centro'}<br>${P.g>.2?`<div style="font-size:11px">Equilíbrio ${lat>.15?'◀':lat<-.15?'▶':''}</div><div class="barra" style="width:90px;height:6px"><i style="width:${Math.max(0,1-Math.abs(lat))*100}%;background:${Math.abs(lat)>.65?'#f22':Math.abs(lat)>.35?'#fd0':'#2d6'}"></i></div><div style="font-size:11px">Grau ${metros|0} m · recorde ${recorde|0} m</div>`:''}${mis?(MS[mis.i][2]==='grau'?`Grau ${mis.n|0} m`:MS[mis.i][2]==='ir'?`Pontos ${mis.n}/${MS[mis.i][3]} ${mis.t?'· '+(mis.t|0)+'s':''}`:'Acelera!'):''}<div style="max-width:220px;font-size:13px">${at>0?aviso:''}</div>`;if(valorHud!==hudAnterior)$('top').innerHTML=hudAnterior=valorHud}
 if((mapaT-=dt)<=0){mapaT=movel3D?1/12:1/20;mapa()}}
 // o mapa usa x espelhado para combinar com a câmera
 let ant=0,giro=0;
@@ -3110,6 +3182,10 @@ if(radarBR.naturalWidth){
  mm.save();mm.scale(-k,k);mm.drawImage(radarBR,-266-e.x,-233-e.z,512,512);mm.restore();
 }
 
+if(e.x>134){
+ ret(292,14,128,88,'#646365');ret(223.5,14,9,8,'#646365');
+ for(const l of lotesF){ret(l.x,l.z,34,34,'#d1b785');ret(l.x,l.z,31,31,'#a54f34')}
+}
 if(alvo.visible){let x=X_(alvo.position.x),y=Y(alvo.position.z);const l=Math.hypot(x,y);if(l>46){x*=46/l;y*=46/l}mm.fillStyle='#fd0';mm.beginPath();mm.arc(x,y,5,0,7);mm.fill()}
 pedestres.marcarRadar(mm,X_,Y);
 mm.setTransform(3,0,0,3,165,165);mm.fillStyle='#ff3b1f';mm.strokeStyle='#fff';mm.lineWidth=1.5;mm.beginPath();mm.moveTo(0,-7);mm.lineTo(5,6);mm.lineTo(0,3);mm.lineTo(-5,6);mm.closePath();mm.fill();mm.stroke()}
@@ -3366,7 +3442,7 @@ if(perto){if(cont%3===0)reflete(perto);espelhos.forEach(e=>e.visible=e===perto)}
 const atualizar=lx!==sol.position.x||lz!==sol.position.z||q-ultimaSombra>=(movel3D?.032:.016);
 if(atualizar){ultimaSombra=q;lx=sol.position.x;lz=sol.position.z}
 R.shadowMap.needsUpdate=atualizar;
-bairroBR(cam,atualizar);tempoMar.value=q;
+encosta(cam.position.x,cam.position.z);bairroBR(cam,atualizar);tempoMar.value=q;
 R.getDrawingBufferSize(tam);if(tam.x!==W||tam.y!==H2){W=tam.x;H2=tam.y;cena.setSize(W,H2);for(const r of[a,b,raio])r.setSize(W>>2,H2>>2)}
 R.setRenderTarget(cena);R.render(sc,cam);
 claro.uniforms.t.value=cena.texture;roda(claro,a);
