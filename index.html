@@ -313,22 +313,18 @@ function moverTruque(dt,ativo){
 }
 function poseTruque(fit){
  const a=truque.fase,k=truque.tipo,u=alisaGrau(a),banco=k===3;
- const lado=k===2?-.105:k===1?-.043:0;
- const sobe=banco?(.405-(fit===AJUSTE_BMW?.052:0))*alisaGrau(a/.84)+.030*Math.sin(Math.PI*a):k===2?.082*Math.sin(Math.PI*a):.042*u;
- return {a,k,u,banco,delta:V3(lado*u,sobe,banco?.055*u:k===1?.05*u:0)};
+ const lado=k===2?-.105:0;
+ const sobe=banco?(fit===AJUSTE_BMW?.375:fit===ajuste18?.46:.47)*alisaGrau(a/.86)+.02*Math.sin(Math.PI*a):k===2?.082*Math.sin(Math.PI*a):.042*u;
+ return {a,k,u,banco,delta:V3(lado*u,sobe,banco?.40*alisaGrau((a-.15)/.85):0)};
 }
 function pernaGrau(fit,f,n,p,polo){
- const s=n?-1:1,[,y,z]=fit.quadril,mesa=fit.G;
+ const s=n?-1:1,[,y,z]=fit.quadril;
  const banco=y-(fit===ajuste18?.025:fit===AJUSTE_BMW?.01:.005);
  let t=f.a,rota,virar=0;
  if(f.banco){
   t=(t-(n?.22:0))/.78;
   rota=[[s*.36,banco-.12,z-.12],[s*.285,banco+.14,z-.11],[s*.091,banco,z+(n?-.09:.005)]];
   virar=s*.12;
- }else if(f.k===1){
-  if(n)return;
-  rota=[[.47,y-.025,z+.39],[.36,mesa[1]+.235,mesa[2]-.15],[.35,mesa[1]+.285,mesa[2]+.065]];
-  virar=.16;
  }else{
   if(n){p.lerp(V3(-.25,fit.pe[1]+.07,fit.pe[2]-.085),f.u);return}
   rota=[[.39,y+.15,z+.39],[.015,y+.31,z+.49],[-.31,y+.13,z+.41],[-.38,fit.pe[1]+.09,fit.pe[2]+.22]];
@@ -339,8 +335,8 @@ function pernaGrau(fit,f,n,p,polo){
  const a=pts[Math.max(0,i-1)],b=pts[i],c=pts[i+1],d=pts[Math.min(i+2,rota.length)];
  p.copy(b).lerp(c,h*h*(3-2*h)).addScaledVector(c.clone().sub(a),.5*h*(1-h)*(1-h)).addScaledVector(d.clone().sub(b),-.5*h*h*(1-h));
  const arco=Math.sin(t*Math.PI);
- polo.lerp(V3(f.k===2?.65-1.7*t:s*(.27+.45*arco),f.banco?.29:.85,f.banco?1:.4),alisaGrau(t*3));
- return QY(virar*alisaGrau(t)).multiply(QX(.12*(1-t)-.3*arco-(f.k===1?.32*t:0)));
+ polo.lerp(V3(f.k===2?.65-1.7*t:s*((f.banco?.94:.27)+.45*arco),f.banco?.29:.85,f.banco?1:.4),alisaGrau(t*3));
+ return QY(virar*alisaGrau(t)).multiply(QX(.12*(1-t)-.3*arco));
 }
 let erroMao=0;
 function pilota(fit,acel,grau,curva,j=semMolejo){zera();
@@ -366,7 +362,7 @@ return{d0,p0,pm,qm,w,G,pega}});
 // inclina o tronco só o necessário pra mão alcançar o guidão (busca contínua, sem pulos)
 const alc=(BP[5].distanceTo(BP[6])+BP[6].distanceTo(BP[7]))*.88;
 const longe=l=>{tronco(l);return Math.max(...[0,1].map(n=>n===0&&j.tchau>.5?0:noModelo(BRACO[n][0]).p.distanceTo(M2(garra[n].w))))>alc};
-let l=fit.lean+grau*.12+(j.costas||0);if(fG?.banco)l+=((fit===AJUSTE_BMW?1.73:1.52)-l)*alisaGrau(fG.a/.70);if(longe(l)&&l<1.05){let a=l,b=1.05;for(let n=0;n<9;n++){const m=(a+b)/2;if(longe(m))a=m;else b=m}l=b}
+let l=fit.lean+grau*.12+(j.costas||0);if(fG?.banco)l+=((fit===AJUSTE_BMW?1.81:1.78)-l)*alisaGrau(fG.a/.70);if(longe(l)&&l<1.05){let a=l,b=1.05;for(let n=0;n<9;n++){const m=(a+b)/2;if(longe(m))a=m;else b=m}l=b}
 // no limite do braço, o samba do quadril encurta um pouco em vez de soltar ou esticar a mão
 if(longe(l)){let a=0,b=1;for(let n=0;n<9;n++){k=(a+b)/2;quadril();if(longe(l))b=k;else a=k}k=a;quadril()}tronco(l);
 {const cx=(j.cabX||0)+(fG?.u||0)*grau*.5,cz=j.cabZ||0;rot(NECK,-l*.45+j.nod*.5+cx*.5,cz*.45,-cz*.5);
@@ -2713,6 +2709,7 @@ menuCfg.addEventListener('keydown',e=>e.stopPropagation());
 #listaGrau header{font-weight:800;padding:4px 4px 10px}
 #listaGrau div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #listaGrau button{padding:6px;min-height:44px;background:#27354a;font-size:13px}
+#listaGrau button:last-child{grid-column:1/-1}
 #listaGrau button[aria-pressed=true]{background:#a63d0b;border-color:#ff982e}
 @media(max-width:480px){#estiloGrau{right:65px;top:calc(128px + env(safe-area-inset-top,0px))}#listaGrau{right:12px;top:calc(180px + env(safe-area-inset-top,0px))}}
 </style>
@@ -2723,11 +2720,11 @@ menuCfg.addEventListener('keydown',e=>e.stopPropagation());
  boxG.id='listaGrau';boxG.hidden=true;btn.setAttribute('aria-controls',boxG.id);
  boxG.innerHTML='<header>Manobras do grau</header><div></div>';
  $('jogo').append(btn,boxG);
- const nomes=['Normal','Gringo','Grau cruzado','Dois pés no banco'];
+ const nomes=['Normal','Grau cruzado','Dois pés no banco'];
  function abrir(v){boxG.hidden=!v;btn.setAttribute('aria-expanded',String(v))}
  nomes.forEach((nome,i)=>{
   const op=document.createElement('button');op.textContent=nome;op.setAttribute('aria-pressed',String(i===0));boxG.lastChild.append(op);
-  op.onclick=()=>{truque.selecionado=i;btn.classList.toggle('ativo',!!i);
+  op.onclick=()=>{truque.selecionado=[0,2,3][i];btn.classList.toggle('ativo',!!i);
    for(const b of boxG.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===op));
    abrir(false);fala(i?nome+' · Levante a moto para executar':'Grau normal')};
  });
