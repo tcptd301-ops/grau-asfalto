@@ -143,6 +143,40 @@ let passo0=0,ritmoPe=0,corridaPe=0,viradaPe=0,saltoPe=0;
 let misturaPassos=0;
 const poseBase=ossos.map(()=>new T.Quaternion()),quadrilBase=V3(0,0,0);
 function anima(vel,dt){
+ locomocao(vel,dt);
+ const J=window.JOY;
+ if(J.salto==null||montado||cenaRoubo)return;
+ const t=J.salto,sm=(a,b)=>T.MathUtils.smoothstep(t,a,b);
+ const peso=sm(0,.105)*(1-sm(.98,1.19));
+ const impulso=sm(0,.115)*(1-sm(.115,.21));
+ const ar=sm(.21,.5)*(1-sm(.53,.87));
+ const pouso=sm(.83,.975)*(1-sm(.975,1.19));
+ const bracos=sm(.1,.32)*(1-sm(.55,.94));
+ const corrida=Math.min(1,Math.abs(vel)/5);
+ const flex=.18*impulso+.217*pouso;
+ const inicio=ossos[HIPS].position.clone();
+ ossos.forEach((o,i)=>poseBase[i].copy(o.quaternion));
+ zera();
+ ossos[HIPS].position.y-=flex/ALT;
+ ossos[HIPS].position.z-=flex*.53/ALT;
+ const inclina=flex*1.96+.125*ar+.12*corrida;
+ rot(SPINE,inclina,-.1*ar);rot(CHEST,.06*ar);rot(HEAD,-inclina*.79);
+ PERNA.forEach(([c,q,pe],i)=>{
+  const lado=i?-1:1;
+  const alvo=V3(lado*.12,BP[pe].y*ALT+ar*(i?.21:.29)+.04*bracos,
+    lado*(.036+.09*corrida)+ar*(i?-.32:.28));
+  ik(c,q,pe,alvo.divideScalar(ALT),V3(lado*.14,.14,1),V3(0,0,1));
+  poe(pe,QX((i?.46:.15)*ar+.13*bracos));
+ });
+ BRACO.forEach(([om,co],i)=>{
+  const lado=i?-1:1;
+  rot(om,.82*impulso-(i?1.35:.73)*bracos+.53*pouso,0,lado*(.09+.33*bracos+.19*pouso));
+  rot(co,-.24-.81*bracos-.23*pouso);
+ });
+ ossos[HIPS].position.lerp(inicio,1-peso);
+ ossos.forEach((o,i)=>o.quaternion.slerp(poseBase[i],1-peso));
+}
+function locomocao(vel,dt){
  const J=window.JOY;
  const ativo=jogando&&!cenaRoubo&&J.py===0&&(Math.abs(vel)>.04||J.a>.01);
  misturaPassos=(!jogando||cenaRoubo||J.py>0)?0:T.MathUtils.clamp(misturaPassos+(ativo?1:-1)*dt*9,0,1);
@@ -676,7 +710,7 @@ function animarTransicao(dt){
   }
  });
 }
-function sobe(pronto=false){if(cenaRoubo||aproximacao||transicaoMoto)return;if(!montado){if(Math.hypot(H.x-P.x,H.z-P.z)>4){fala('Chegue perto da moto');return}if(pronto!==true){irParaEsquerda();return}iniciarTransicao();montado=true;som()}else{if(P.v>2){fala('Pare a moto pra descer');return}if(P.g>.05){fala('Abaixe a frente da moto');return}const c=Math.cos(P.h),sn=Math.sin(P.h),z=bike.userData.fit.quadril[2];
+function sobe(pronto=false){if(cenaRoubo||aproximacao||transicaoMoto||window.JOY.salto!=null)return;if(!montado){if(Math.hypot(H.x-P.x,H.z-P.z)>4){fala('Chegue perto da moto');return}if(pronto!==true){irParaEsquerda();return}iniciarTransicao();montado=true;som()}else{if(P.v>2){fala('Pare a moto pra descer');return}if(P.g>.05){fala('Abaixe a frente da moto');return}const c=Math.cos(P.h),sn=Math.sin(P.h),z=bike.userData.fit.quadril[2];
 const destino=[.72,.58,.88].map(x=>[P.x+c*x+sn*z,P.z-sn*x+c*z]).find(([x,z])=>!bate(x,z,.28));
 if(!destino){fala('Deixe espaço à esquerda para descer');return}
 iniciarTransicao();montado=false;P.g=gv=P.v=P.re=P.reb=H.v=0;H.h=P.h;[H.x,H.z]=destino;}
@@ -777,7 +811,13 @@ if(dt){const ac=Math.max(-15,Math.min(15,(P.v-v0)/dt));if(g0>0&&P.g===0&&gv0<-.2
 sus.v+=(-130*sus.y-11*sus.v)*dt+(Math.random()-.5)*Math.min(P.v,30)*.006*molaEnv;sus.y=Math.max(-.07,Math.min(.05,sus.y+sus.v*dt));
 sus.pv+=(95*((P.g>.02?0:-ac*.0035)-sus.p)-11*sus.pv)*dt;sus.p=Math.max(-.07,Math.min(.07,sus.p+sus.pv*dt))}}
 else{P.v=P.g=0;const J=window.JOY,m=Math.hypot(J.x,J.y);H.h+=(vira||-(Math.abs(J.x)>.2?J.x:0))*dt*2;
-J.py+=J.vy*dt;J.vy-=14*dt;if(J.py<=0){J.py=0;J.vy=0}J.a+=((J.ag?1:0)-J.a)*Math.min(1,dt*10);
+if(J.salto!=null){
+ J.salto+=dt;
+ const voo=J.salto-.21;
+ J.py=Math.max(0,4.905*voo*(.66-voo));
+ J.vy=J.py>0?9.81*(.33-voo):0;
+ if(J.salto>=1.19)J.salto=null;
+}J.a+=((J.ag?1:0)-J.a)*Math.min(1,dt*10);
 let alv=A?(K.G?6:2.2):B?-1.6:J.y>.2?(m>.95?6:3*J.y):J.y<-.35?-1.6:0;if(J.ag)alv=Math.max(-1,Math.min(1.1,alv));H.v+=(alv-H.v)*Math.min(1,dt*8);const x=H.x+Math.sin(H.h)*H.v*dt,z=H.z+Math.cos(H.h)*H.v*dt;if(!bate(x,H.z,.35)&&!naMoto(x,H.z))H.x=x;if(!bate(H.x,z,.35)&&!naMoto(H.x,z))H.z=z}
 const f=Math.min(.999,P.v/max)*6;if(!man){const n=1+(f|0);if(n>P.mar||f<P.mar-1.15)P.mar=n}corta=montado&&!l&&!!K.K;cT=corta?cT+dt:0;const aberto=corta&&cT%.42<.3;
 // punho: torce, segura no corte e solta
@@ -1798,7 +1838,7 @@ function perseguir(dt){
 const botao=$('roubar');
 function alvo(){
  const j=window.JOY;
- if(!jogando||montado||aproximacao||transicaoMoto||cenaRoubo||camP===3||j.py||j.vy||j.ag||!$('cel').hidden||!$('painel').hidden)return null;
+ if(!jogando||montado||aproximacao||transicaoMoto||cenaRoubo||camP===3||j.salto!=null||j.py||j.vy||j.ag||!$('cel').hidden||!$('painel').hidden)return null;
  let melhor=null,limite=2.35;
  for(const p of lista){
   if(p.ligacao||p.semCelular||!p.raiz.visible||!p.celular.visible||p.baixo||p.celular.scale.x<.99)continue;
@@ -2456,6 +2496,6 @@ const move=e=>{const r=j.getBoundingClientRect();let x=(e.clientX-r.left-70)/50,
 const solta=e=>{if(e&&e.pointerId!==dedo)return;dedo=null;J.x=J.y=0;p.style.transform=''};
 j.onpointerdown=e=>{e.preventDefault();const t=performance.now();if(t-toque<320){J.ag=!J.ag;j.classList.toggle('ag',J.ag);toque=0}else toque=t;dedo=e.pointerId;j.setPointerCapture(dedo);move(e)};
 j.onpointermove=e=>{if(e.pointerId===dedo)move(e)};j.onpointerup=j.onpointercancel=j.onlostpointercapture=solta;
-b.onpointerdown=e=>{e.preventDefault();if(J.py===0){J.ag=false;j.classList.remove('ag');J.vy=4.6}};
-let antes=null;(function ve(){const a=jogando&&!montado;if(a!==antes){antes=a;j.style.display=b.style.display=a?'block':'none';$('esq').style.display=$('dir').style.display=a?'none':'';if(!a){solta();J.ag=false;J.a=J.py=J.vy=0;j.classList.remove('ag')}}requestAnimationFrame(ve)})()}</script>
+b.onpointerdown=e=>{e.preventDefault();if(jogando&&!montado&&!transicaoMoto&&!aproximacao&&!cenaRoubo&&J.salto==null){J.ag=false;j.classList.remove('ag');J.salto=0}};
+let antes=null;(function ve(){const a=jogando&&!montado;if(a!==antes){antes=a;j.style.display=b.style.display=a?'block':'none';$('esq').style.display=$('dir').style.display=a?'none':'';if(!a){solta();J.ag=false;J.salto=null;J.a=J.py=J.vy=0;j.classList.remove('ag')}}requestAnimationFrame(ve)})()}</script>
 </body></html>
