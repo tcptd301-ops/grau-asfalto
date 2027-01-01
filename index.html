@@ -2836,6 +2836,24 @@ function contatoMoto(p,m){
   vy:q[1],y:.967*p.escala,w:0,rebote:0};
  p.ligacao=null;p.raiz.visible=true;p.corpo.geometry=medio;
 }
+// Apoios calibrados na malha articulada. O pescoço mantém a curvatura natural.
+const repousos=[[-.04,.16,-.14,-.055,.25,-.15,-.04,0,.04,-.55],
+ [.16,0,-.16,.15,-.25,.15,-.125,-.4,.135,-.195]];
+const giroApoio=new T.Quaternion(),anguloApoio=new T.Euler();
+function assentar(p,frente,f){
+ const a=repousos[+frente],b=p.b;
+ function girar(i,x,y=0,z=0){
+  giroApoio.setFromEuler(anguloApoio.set(x,y,z,'XYZ'));
+  b[i].quaternion.slerp(giroApoio,f);
+ }
+ girar(HIPS,0);girar(SPINE,a[0]);girar(CHEST,a[1]);girar(NECK,a[2]);girar(HEAD,a[3],frente?1.35:.45);
+ for(let i=0;i<2;i++){
+  const l=i?-1:1,[braco,cotovelo,mao,dedos]=BRACO[i],[coxa,joelho,pe]=PERNA[i];
+  girar(braco,a[4],0,l*.47);girar(cotovelo,a[5],0,l*.14);girar(mao,a[6]);girar(dedos,0);
+  girar(coxa,a[7],l*(frente?.88:.26),l*.2);girar(joelho,a[8]);girar(pe,a[9],l*(frente?.57:.16));
+ }
+ girar(PERS.b.length,0);
+}
 function quedaPedestre(p,dt){
  const c=p.choque,{n,sinal}=c,r=p.ruaBR,b=p.b,raiz=p.raiz;
  const [,vy,pitch,roll,giros,apoio,joelho,bracos,torcao]=c.q;
@@ -2866,6 +2884,14 @@ function quedaPedestre(p,dt){
   b[ombro].rotation.z+=s*(.38*dobra+.52*encolhe);
   b[cotovelo].rotation.x-=(l?.5:1.05)*dobra+choque;
  }
+ // Dissipa a rotação após o contato, sem prender braços e pernas na pose aérea.
+ const repouso=suave((t-apoio-voo+.07)/.48)*(1-suave(volta*2));
+ if(repouso>0){
+  const frente=pitch>0;
+  const destino=giroApoio.setFromEuler(anguloApoio.set(Math.sign(pitch)*Math.PI/2,c.rumo,sinal*roll,'YXZ'));
+  raiz.quaternion.slerp(destino,repouso);
+  assentar(p,frente,repouso);
+ }
  const centro=V3(0,.967*p.escala,0).applyQuaternion(raiz.quaternion);
  raiz.position.set(c.base.x+r.a*c.delta*avanco-centro.x,0,c.base.z+r.b*c.delta*avanco-centro.z);
  apoiarNoPiso(p);
@@ -2885,7 +2911,7 @@ function quedaPedestre(p,dt){
   }
   c.w-=(285*c.rebote+17*c.w)*h;c.rebote+=c.w*h;
  }
- if(ar>0&&volta===0)raiz.position.y=Math.max(minimo,c.y)-centro.y;
+ if(ar>0&&volta===0)raiz.position.y+=Math.max(0,c.y-minimo)*(1-repouso);
  if(volta===1){
   p.dist=c.dist;p.choque=null;p.imune=1;p.espera=0;raiz.rotation.set(0,c.h,0,'YXZ');
  }
