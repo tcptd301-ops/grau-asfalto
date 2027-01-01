@@ -999,13 +999,14 @@ function poseTombo(pai){
  const f=(a,b)=>alisaGrau((t-a)/(b-a)),pulse=(a,b,c)=>f(a,b)-f(b,c);
  const apoio=f(1.22,1.98),subir=f(1.93,2.77),andar=f(2.71,3.73),lev=erguer(t);
  const pegar=f(3.42,4.06),solta=f(5.39,5.88),peso=pegar*(1-lev);
- const fase=andar*4*Math.PI,passo=Math.sin(fase)*Math.sin(Math.PI*andar);
+
  const volta=f(2.09,2.97)-f(5.48,6.09);
  const cx=r.x+(s*.055-r.x)*andar+s*(.61*lev-.01*peso-.16*(lev-solta));
  const x=r.origem.x+(cx-r.origem.x)*(1-(1-Math.min(1,t/1.12))**2);
- const z=r.origem.z+(r.z-r.origem.z)*f(.08,1.35)+(.02-r.z)*andar+.034*passo;
+ const z=r.origem.z+(r.z-r.origem.z)*f(.08,1.35)+(.02-r.z)*andar;
  if(heroi.parent!==pai)pai.add(heroi);
- heroi.rotation.set(0,P.h-s*Math.PI/2*volta,0);
+ const rumo=Math.atan2(s*.055-r.x,.02-r.z)+s*Math.PI/2;
+ heroi.rotation.set(0,P.h-s*Math.PI/2*volta+rumo*(f(2.27,2.76)-f(3.35,3.85)),0);
  heroi.position.set(P.x+x*Math.cos(P.h)+z*Math.sin(P.h),0,P.z-x*Math.sin(P.h)+z*Math.cos(P.h));
  zera();
  const impacto=pulse(.33,.61,.87),defesa=pulse(.02,.34,.87);
@@ -1014,8 +1015,8 @@ function poseTombo(pai){
  let lateral=-s*(k===3?1.49*(f(.03,.61)-f(1.18,1.94)):k===1?.12*bola:.64*bola);
  const base=apoio-subir;
  const dobra=.98*peso+.51*(lev-solta)+.16*pulse(4.03,4.22,4.58);
- tronco+=(rolo+.72-tronco)*apoio-.72*subir+dobra+.1*Math.abs(passo);
- rot(HIPS,tronco,s*((k===1?.07:.34)*bola-.26*base),lateral+.09*passo);
+ tronco+=(rolo+.72-tronco)*apoio-.72*subir+dobra;
+ rot(HIPS,tronco,s*((k===1?.07:.34)*bola-.26*base),lateral);
  rot(SPINE,.24*(1-subir)+.23*impacto+.16*peso,-s*.3*bola,.13*s*base);
  rot(CHEST,.16*bola+.09*base,s*.21*pulse(.51,1.12,1.85));
  rot(NECK,.33*bola-.32*base-.37*peso,s*.34*pulse(1.6,2.4,3.33));
@@ -1026,17 +1027,30 @@ function poseTombo(pai){
   const arrasta=pulse(.12+atras,.55+atras,1.55);
   const flex=k===1?-1.52-tronco*(1-apoio):k===2?-.58-1.48*bola:-.36-.75*arrasta;
   const joelho=k===1?.25+.47*arrasta:k===2?.49+1.74*bola:.39+1.15*arrasta;
-  const j=(joelho+m*(k===1?.07:.26)*arrasta)*(1-junta)+(2.13-m*.37)*(junta-estica)+1.83*peso+.57*(lev-solta)+.51*Math.max(0,lado*Math.cos(fase))*Math.sin(Math.PI*andar);
-  const q=(flex+m*(k===1?.08:.37)*arrasta)*(1-junta)+(-1.83-m*.39)*(junta-estica)-2.05*peso-.83*(lev-solta)-lado*.47*passo;
+  const j=(joelho+m*(k===1?.07:.26)*arrasta)*(1-junta)+(2.13-m*.37)*(junta-estica)+1.83*peso+.57*(lev-solta);
+  const q=(flex+m*(k===1?.08:.37)*arrasta)*(1-junta)+(-1.83-m*.39)*(junta-estica)-2.05*peso-.83*(lev-solta);
   rot(a,q,lado*.18*(1-estica),lado*(.18*(1-estica)+.12*peso));
   rot(b,j);rot(c,-(tronco-rolo+q+j)*f(1.46,1.94)+.24*m*arrasta);
   const [br,co]=BRACO[i];
   const protecao=pulse(.02+atras,.39+atras,1.32+atras);
-  rot(br,(-.65-(k===1?-.65:1.11)*protecao+m*.58*bola)*(1-apoio)-(.89+m*.43)*base+lado*.4*passo-.59*peso,0,lado*((k===3?.24:.94)*protecao+.33*base+.14*peso));
+  rot(br,(-.65-(k===1?-.65:1.11)*protecao+m*.58*bola)*(1-apoio)-(.89+m*.43)*base-.59*peso,0,lado*((k===3?.24:.94)*protecao+.33*base+.14*peso));
   rot(co,-.13-(k===2?1.32:.54)*protecao-.31*base-.22*peso);
  });
  ossos.forEach((o,i)=>o.quaternion.slerp(i?r.inicio[i]:r.q,1-f(0,.37)));
  ossos[0].position.set(0,0,0);
+ // A passada acompanha a distância percorrida até a moto.
+ const mistura=f(2.61,2.87)*(1-f(3.44,3.78));
+ if(mistura>0){
+  const dt=Math.max(.00001,t-(r.ultimoPasso??2.61));
+  const metros=Math.hypot(s*.055-r.x,.02-r.z)*(andar-(r.avanco??0));
+  r.ultimoPasso=t;r.avanco=andar;
+  ossos.forEach((o,i)=>poseBase[i].copy(o.quaternion));
+  zera();
+  pedestres.animarJogador(metros/dt,dt,0);
+  ossos.forEach((o,i)=>o.quaternion.slerp(poseBase[i],1-mistura));
+  ossos[HIPS].position.multiplyScalar(mistura);
+  ossos[HIPS].position.y=0;
+ }
  pedestres.apoiarNoPiso({raiz:heroi,corpo:pele.todo});
  heroi.position.y=Math.max(r.origem.y+.34*t-4.9*t*t,heroi.position.y);
  if(t>3.42&&t<5.88){
