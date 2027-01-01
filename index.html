@@ -306,10 +306,14 @@ const bairroBR=(()=>{
   for(let j=0;j<9;j++)add(x+1.32*Math.sin(j*2.4),4+rnd()*2,z+1.32*Math.cos(j*2.4),1.7,1.55,1.7,pick([0x34601b,0x53802a,0x45791c]),j,4,1);
  }
  for(const {ix,iz,material,geo,det,itens} of grupos.values()){
-  const m=new T.InstancedMesh(geos[geo],mats[material],itens.length);
-  itens.forEach(([matriz,c],i)=>{m.setMatrixAt(i,matriz);m.setColorAt(i,cor.setHex(c))});
-  m.castShadow=!det&&material!==2;m.receiveShadow=true;m.frustumCulled=false;sc.add(m);
-  setores.push({m,x:ix*64+32,z:iz*64+32,det});
+  // O Three r128 consulta o volume da geometria, sem incluir as instâncias.
+  const forma=geos[geo].clone(),limite=new T.Box3(),parte=new T.Box3();
+  forma.computeBoundingBox();
+  const m=new T.InstancedMesh(forma,mats[material],itens.length);
+  itens.forEach(([matriz,c],i)=>{limite.union(parte.copy(forma.boundingBox).applyMatrix4(matriz));m.setMatrixAt(i,matriz);m.setColorAt(i,cor.setHex(c))});
+  m.castShadow=!det&&material!==2;m.receiveShadow=true;m.frustumCulled=true;m.matrixAutoUpdate=false;
+  forma.boundingSphere=limite.getBoundingSphere(new T.Sphere());sc.add(m);
+  setores.push({m,limite,x:ix*64+32,z:iz*64+32,det});
  }
  // Calçadas e quintais seguem os limites das ruas.
  for(const tipo of [1,2]){
@@ -325,7 +329,18 @@ const bairroBR=(()=>{
   });
   mesh(geo,mat(0xffffff,{map:mapa,bumpMap:mapa,bumpScale:.012}),0,0,0).receiveShadow=true;
  }
- return (px,pz)=>{for(const s of setores){const d=(s.x-px)**2+(s.z-pz)**2;s.m.visible=d<(s.det?83:193)**2;s.m.castShadow=!s.det&&s.m.material!==luz&&d<104**2}};
+ const vista=new T.Frustum(),vpCam=new T.Matrix4();
+ return (camera,sombras)=>{
+  camera.updateMatrixWorld();
+  vista.setFromProjectionMatrix(vpCam.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  if(sombras){sol.updateMatrixWorld();sol.target.updateMatrixWorld();sol.shadow.updateMatrices(sol)}
+  for(const s of setores){
+   const d=(s.x-camera.position.x)**2+(s.z-camera.position.z)**2;
+   const projeta=sombras&&!s.det&&s.m.material!==luz&&d<104**2&&sol.shadow.getFrustum().intersectsBox(s.limite);
+   s.m.castShadow=projeta;
+   s.m.visible=d<(s.det?83:193)**2&&(projeta||vista.intersectsBox(s.limite));
+  }
+ };
 })();
 
 const tempoMar={value:0};
@@ -2936,7 +2951,7 @@ const espelhos=[];
 function reflete(e){const h=e.position.y;camR.position.set(cam.position.x,2*h-cam.position.y,cam.position.z);
 const f=cam.getWorldDirection(new T.Vector3());f.y*=-1;camR.up.set(0,1,0).applyQuaternion(cam.quaternion);camR.up.y*=-1;camR.lookAt(f.add(camR.position));camR.far=cam.far;camR.updateMatrixWorld();camR.projectionMatrix.copy(cam.projectionMatrix);
 mtx.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(camR.projectionMatrix).multiply(camR.matrixWorldInverse);
-corte_.constant=-h-.02;R.clippingPlanes=[corte_];espelhos.forEach(o=>o.visible=false);R.setRenderTarget(rtR);R.render(sc,camR);R.clippingPlanes=[];espelhos.forEach(o=>o.visible=true)}
+corte_.constant=-h-.02;R.clippingPlanes=[corte_];espelhos.forEach(o=>o.visible=false);bairroBR(camR,false);R.setRenderTarget(rtR);R.render(sc,camR);R.clippingPlanes=[];espelhos.forEach(o=>o.visible=true)}
 // 7) partículas: fumaça do escape, faíscas no corte e poeira no ar
 const sistema=(n,cor,tam,soma)=>{const g=new T.BufferGeometry(),p=new Float32Array(n*3),l=new Float32Array(n),vel=[];for(let i=0;i<n;i++)vel.push(new T.Vector3());g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('vida',new T.BufferAttribute(l,1));
 const o=new T.Points(g,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:soma?T.AdditiveBlending:T.NormalBlending,uniforms:{c:{value:new T.Color(cor)},s:{value:tam}},
@@ -3106,11 +3121,12 @@ if(Math.random()<(movel3D?.24:.5)){tmp.set(cam.position.x+rd()*16,.3+Math.random
 fumaca.anda(dt,1.3);faisca.anda(dt,.25);poeira.anda(dt,4)}
 // 5) bloom  8) luz volumétrica  9) motion blur  10) color grading
 const gl2=R.capabilities.isWebGL2&&!movel3D,alvoRT=(w,h)=>new T.WebGLRenderTarget(w,h),cena=gl2?Object.assign(new T.WebGLMultisampleRenderTarget(4,4),{samples:2}):alvoRT(4,4),a=alvoRT(4,4),b=alvoRT(4,4),raio=alvoRT(4,4);
+for(const r of [a,b,raio])r.depthBuffer=false;
 const qc=new T.OrthographicCamera(-1,1,1,-1,0,1),qs=new T.Scene(),quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false;qs.add(quad);
 const passe=(f,u)=>new T.ShaderMaterial({uniforms:u,vertexShader:V,fragmentShader:'varying vec2 v;'+f,depthTest:false,depthWrite:false});
 const u=x=>({value:x});
 const claro=passe(`uniform sampler2D t;void main(){vec3 c=texture2D(t,v).rgb;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.82,1.,l),1.);}`,{t:u(null)});
-const borra=passe(`uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,v).rgb*.227;for(int i=1;i<5;i++){float w=i==1?.195:i==2?.122:i==3?.054:.016;c+=(texture2D(t,v+d*float(i)).rgb+texture2D(t,v-d*float(i)).rgb)*w;}gl_FragColor=vec4(c,1.);}`,{t:u(null),d:u(new T.Vector2())});
+const borra=passe(`uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,v).rgb*.227;c+=(texture2D(t,v+d*1.38486).rgb+texture2D(t,v-d*1.38486).rgb)*.317;c+=(texture2D(t,v+d*3.22857).rgb+texture2D(t,v-d*3.22857).rgb)*.07;gl_FragColor=vec4(c,1.);}`,{t:u(null),d:u(new T.Vector2())});
 const raios=passe(`uniform sampler2D t;uniform vec2 s;void main(){vec2 p=v,d=(s-v)/32.;vec3 c=vec3(0);float k=1.;for(int i=0;i<32;i++){p+=d;c+=texture2D(t,p).rgb*k;k*=.93;}gl_FragColor=vec4(c/12.,1.);}`,{t:u(null),s:u(new T.Vector2())});
 const final=passe(`uniform sampler2D t,bl,ry;uniform float vel,fr,dia;void main(){vec2 d=v-.5;float m=vel*smoothstep(.12,.7,length(d));vec3 c=texture2D(t,v).rgb;if(m>0.){for(int i=1;i<8;i++)c+=texture2D(t,v-d*m*float(i)/8.).rgb;c/=8.;}
 c+=texture2D(bl,v).rgb*.32+texture2D(ry,v).rgb*vec3(1.,.85,.6)*fr;
@@ -3122,7 +3138,8 @@ $('extra').insertAdjacentHTML('beforeend','<button id="bFx"></button>');
 const rotulo=()=>$('bFx').textContent='✨ Efeitos: '+(S.cfg.fx?'sim':'não');rotulo();
 $('bFx').onclick=()=>{S.cfg.fx=!S.cfg.fx;rotulo();save()};
 const volume=new T.Frustum(),projecao=new T.Matrix4(),limites=new T.Box3();
-let ult_=0,soma_=0,n_=0;
+let ult_=0,soma_=0,n_=0,rapidos=0,ultimaSombra=-1,lx,lz;
+R.shadowMap.autoUpdate=false;
 window.FX=(dt,cortando)=>{q+=dt;dia.value=sol.intensity>.5?1:0;ceu.position.copy(cam.position);if(cont++%600===0)ambiente();
 // Ajusta só a resolução 3D. Mantém a interface na resolução da tela.
 const ag=performance.now(),intervalo=ag-ult_;ult_=ag;
@@ -3130,7 +3147,9 @@ if(intervalo>0&&intervalo<500){
  soma_+=intervalo;
  if(++n_>=45||soma_>1350){
   const ms=soma_/n_,pr=R.getPixelRatio(),max=teto3D();
-  const passo=ms>42?.16:ms>29?.08:ms<18.4?-.08:0;
+  rapidos=ms<18.4?rapidos+1:0;
+  const passo=ms>42?.16:ms>29?.08:rapidos>=3?-.08:0;
+  if(passo)rapidos=0;
   const nova=Math.min(max,Math.max(movel3D?Math.min(max,S.cfg.hd?1.85:1.25):max*.68,pr-passo));
   if(Math.abs(pr-nova)>.001)R.setPixelRatio(nova);
   soma_=n_=0;
@@ -3142,12 +3161,15 @@ particulas(dt,cortando);
 const perto=fx&&espelhos.find(e=>e.position.distanceTo(cam.position)<35&&cam.position.y>e.position.y);
 espelhos.forEach(e=>{e.visible=!!perto&&e===perto;e.material.uniforms.q.value=q});
 if(perto){if(cont%3===0)reflete(perto);espelhos.forEach(e=>e.visible=e===perto)}
-bairroBR(cam.position.x,cam.position.z);tempoMar.value=q;
+const atualizar=lx!==sol.position.x||lz!==sol.position.z||q-ultimaSombra>=(movel3D?.032:.016);
+if(atualizar){ultimaSombra=q;lx=sol.position.x;lz=sol.position.z}
+R.shadowMap.needsUpdate=atualizar;
+bairroBR(cam,atualizar);tempoMar.value=q;
 R.getDrawingBufferSize(tam);if(tam.x!==W||tam.y!==H2){W=tam.x;H2=tam.y;cena.setSize(W,H2);for(const r of[a,b,raio])r.setSize(W>>2,H2>>2)}
 R.setRenderTarget(cena);R.render(sc,cam);
 claro.uniforms.t.value=cena.texture;roda(claro,a);
 const frente=cam.getWorldDirection(tmp).dot(SOL),s=tmp.copy(SOL).multiplyScalar(500).add(cam.position).project(cam);if(frente<=.01)s.set(0,0,0);
-raios.uniforms.t.value=a.texture;raios.uniforms.s.value.set(s.x*.5+.5,s.y*.5+.5);roda(raios,raio);
+raios.uniforms.t.value=a.texture;raios.uniforms.s.value.set(s.x*.5+.5,s.y*.5+.5);if(frente>0&&dia.value)roda(raios,raio);
 for(const k of (fx?[1,2]:[1])){borra.uniforms.t.value=a.texture;borra.uniforms.d.value.set(k*4/W,0);roda(borra,b);borra.uniforms.t.value=b.texture;borra.uniforms.d.value.set(0,k*4/H2);roda(borra,a)}
 const U_=final.uniforms;U_.t.value=cena.texture;U_.bl.value=a.texture;U_.ry.value=raio.texture;U_.fr.value=Math.max(0,frente)*dia.value*.38;U_.vel.value=fx&&jogando&&montado?Math.min(.07,Math.max(0,P.v-12)*.0016):0;roda(final,null)};}
 </script><style>#joy{position:fixed;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:140px;height:140px;border-radius:50%;background:#0006;border:2px solid #fff5;touch-action:none;z-index:5;display:none}
