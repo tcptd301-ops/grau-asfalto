@@ -745,10 +745,10 @@ if(raspando){
   P.v=Math.max(0,Math.min(P.v,v0)-(1.35+.045*v0)*dt);
 
 }
-if(tombo<=0&&Math.max(g0,P.g)>.15&&Math.min(v0,P.v)<=2/3.6){
+if(tombo<=0&&Math.max(g0,P.g)>.15&&Math.min(v0,P.v)===0){
  tombo=1.6;ladoT=Math.random()<.5?-1:1;queda=true;
  gv=lat=latv=0;raspando=false;
- fala('Caiu! Grau a 2 km/h ou menos.');
+ fala('Caiu! A moto parou no grau.');
 }
 // Cada contato contínuo conta uma única vez.
 const tempoAnterior=tRasp;
