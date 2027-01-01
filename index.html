@@ -933,11 +933,11 @@ function atualizarDerrape(dt,ativo){
  if(!permitido){d.angulo=d.forca=d.atraso=0;d.rastro=false}
  const dif=P.h-d.rumo;d.rumo=P.h;
  d.atraso=alvo?T.MathUtils.clamp((d.atraso+dif)*Math.exp(-dt*5.8),-.32,.32):d.atraso*Math.exp(-dt*9);
- d.forca+=(alvo-d.forca)*(1-Math.exp(-dt*(alvo?12:8)));
+ d.forca+=(alvo-d.forca)*(1-Math.exp(-dt*17));
  if(d.forca<.005)d.forca=0;
  const lateral=esterco*(1.7-.7*Math.abs(esterco));
- const angulo=d.forca*lateral*(.62+.41*T.MathUtils.smoothstep(P.v,3,12));
- d.angulo+=(angulo-d.angulo)*(1-Math.exp(-dt*(angulo*d.angulo<0?12:9)));
+ const angulo=d.forca*lateral*(.35+.28*T.MathUtils.smoothstep(P.v,3,12));
+ d.angulo+=(angulo-d.angulo)*(1-Math.exp(-dt*(!alvo?21:angulo*d.angulo<0?17:12)));
  if(!d.forca&&Math.abs(d.angulo)<.003)d.angulo=0;
  const eixo=rodas[1].position.z;
  bike.rotation.y=P.h+d.angulo;
@@ -1056,7 +1056,7 @@ function poseTombo(pai){
 function passo(dt){const b=M[S.m],max=b[4]/3.6,man=!S.cfg.auto,emb=man&&!!K.E,l=camP===3,A=!l&&(K.A||K.G&&!queda)&&!(embT>.12),B=!l&&K.B,vira=l?0:entradaDirecao();const lim=max*P.mar/6,forca=montado&&K.G&&!K.A ? .35 : 1;
 if(montado){const v0=P.v,h0=P.h,g0=P.g,gv0=gv;
 // motor com arrasto do ar, freio motor e freio
-let dv=A&&!emb?forca*b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv*(dv>0?1-.66*derrape.forca:1)-(B?8:0)-derrape.forca*(1.44+Math.abs(derrape.angulo)*3.36))*dt;
+let dv=A&&!emb?forca*b[5]*(1-(P.v/max)**2):-(1.8+.0009*P.v*P.v);if(man&&A&&!emb){if(P.v>=lim)dv=Math.max(-6,(lim-P.v)*3);else if(P.v<max*(P.mar-2)/6)dv*=.35}P.v+=(dv*(dv>0?1-.66*derrape.forca:1)-(B?8:0)-derrape.forca*(3.6+Math.abs(derrape.angulo)*4.5))*dt;
 // Fecha a diferença residual do arrasto no limite da sexta marcha.
 if((S.m===id18||usaBMW(S.m))&&A&&!B&&!emb&&(!man||P.mar===6)&&P.v>=max-.1)P.v=max;
 // A frente acompanha o dedo antes de a moto concluir a inclinação.
@@ -1064,7 +1064,7 @@ esterco+=(vira-esterco)*(1-Math.exp(-dt*(vira?16:19)));
 if(Math.abs(esterco)<.001&&!vira)esterco=0;
 trilho.style.setProperty('--virar',(-59*esterco).toFixed(1)+'px');
 P.v=Math.max(0,P.v);
-P.h+=(1-.36*derrape.forca)*esterco*dt*Math.min(1,P.v/6)*(2.81/(1+(P.v/21)**1.5))*(1-.52*Math.min(1,P.g/.95));
+P.h+=(1+.14*derrape.forca)*esterco*dt*Math.min(1,P.v/6)*(2.81/(1+(P.v/21)**1.5))*(1-.52*Math.min(1,P.g/.95));
 // grau: a rabeta apoia no chão; só cai se balançar demais pros lados
 
 const tq=toque(),lim2=tq.g;
