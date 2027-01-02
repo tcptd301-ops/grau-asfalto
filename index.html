@@ -5,6 +5,8 @@
 :root{color-scheme:dark}*{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12;color:#fff;font-family:system-ui,Arial,sans-serif}
 canvas{display:block}button{font:800 14px system-ui;color:#fff;background:#000a;border:1px solid #fff4;border-radius:14px;padding:10px 14px}
+#jogo button,#joy,#esq{-webkit-touch-callout:none;touch-action:none}
+#jogo button.pressionado{filter:brightness(1.35);box-shadow:inset 0 0 0 2px #ffffffa8}
 .hud{position:fixed;pointer-events:none}.hud button{pointer-events:auto;touch-action:none}
 #top{left:10px;top:calc(8px + env(safe-area-inset-top,0px));text-shadow:0 1px 4px #000;font-weight:800}
 #mm{position:fixed;right:10px;top:calc(8px + env(safe-area-inset-top,0px));border-radius:50%;border:2px solid #fff6}
@@ -1296,7 +1298,7 @@ function centrar(e){
 }
 trilho.onpointerdown=e=>{
  if(dedoDirecao!==null)return;
- e.preventDefault();dedoDirecao=e.pointerId;trilho.setPointerCapture(e.pointerId);moverDirecao(e)
+ e.preventDefault();dedoDirecao=e.pointerId;if(typeof e.pointerId==="number")trilho.setPointerCapture(e.pointerId);moverDirecao(e)
 };
 trilho.onpointermove=moverDirecao;
 trilho.onpointerup=trilho.onpointercancel=trilho.onlostpointercapture=centrar;
@@ -3286,14 +3288,14 @@ const teclas={bD:'D',bG:'G',bK:'K',bB:'B',bA:'A',bEm:'E'};
 for(const [id,k] of Object.entries(teclas)){
  const b=$(id),dedos=new Set();
  b.onpointerdown=e=>{
-  e.preventDefault();b.setPointerCapture(e.pointerId);
-  dedos.add(e.pointerId);K[k]=1;
+  e.preventDefault();if(typeof e.pointerId==="number")b.setPointerCapture(e.pointerId);
+  dedos.add(e.pointerId);K[k]=1;b.classList.add('pressionado');
  };
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
-  if(dedos.delete(e.pointerId)&&!dedos.size)K[k]=0;
+  if(dedos.delete(e.pointerId)&&!dedos.size){K[k]=0;b.classList.remove('pressionado')}
  };
  b.oncontextmenu=e=>e.preventDefault();
- const liberar=()=>{dedos.clear();K[k]=0};
+ const liberar=()=>{dedos.clear();K[k]=0;b.classList.remove('pressionado')};
  window.addEventListener('blur',liberar);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)liberar()});
 }
@@ -3588,10 +3590,46 @@ const U_=final.uniforms;U_.t.value=cena.texture;U_.bl.value=a.texture;U_.ry.valu
 const J=window.JOY,p=j.firstChild;let dedo=null,toque=0;
 const move=e=>{const r=j.getBoundingClientRect();let x=(e.clientX-r.left-70)/50,y=(e.clientY-r.top-70)/50;const m=Math.max(1,Math.hypot(x,y));x/=m;y/=m;J.x=x;J.y=-y;p.style.transform=`translate(${x*40}px,${y*40}px)`};
 const solta=e=>{if(e&&e.pointerId!==dedo)return;dedo=null;J.x=J.y=0;p.style.transform=''};
-j.onpointerdown=e=>{e.preventDefault();const t=performance.now();if(t-toque<320){J.ag=!J.ag;j.classList.toggle('ag',J.ag);toque=0}else toque=t;dedo=e.pointerId;j.setPointerCapture(dedo);move(e)};
+j.onpointerdown=e=>{if(dedo!==null)return;e.preventDefault();const t=performance.now();if(t-toque<320){J.ag=!J.ag;j.classList.toggle('ag',J.ag);toque=0}else toque=t;dedo=e.pointerId;if(typeof e.pointerId==="number")j.setPointerCapture(dedo);move(e)};
 j.onpointermove=e=>{if(e.pointerId===dedo)move(e)};j.onpointerup=j.onpointercancel=j.onlostpointercapture=solta;
 b.onpointerdown=e=>{e.preventDefault();if(jogando&&!montado&&!transicaoMoto&&!aproximacao&&!cenaRoubo&&J.salto==null){J.ag=false;j.classList.remove('ag');J.salto=0}};
-let antes=null;(function ve(){const a=jogando&&!montado;if(a!==antes){antes=a;j.style.display=b.style.display=a?'block':'none';$('esq').style.display=$('dir').style.display=a?'none':'';if(!a){solta();J.ag=false;J.salto=null;J.a=J.py=J.vy=0;j.classList.remove('ag')}}requestAnimationFrame(ve)})()}</script>
+let antes=null;(function ve(){const a=jogando&&!montado;if(a!==antes){antes=a;j.style.display=b.style.display=a?'block':'none';$('esq').style.display=$('dir').style.display=a?'none':'';if(!a){solta();J.ag=false;J.salto=null;J.a=J.py=J.vy=0;j.classList.remove('ag')}}requestAnimationFrame(ve)})()}
+// O identificador do Touch permanece estável até o dedo sair, inclusive no Safari.
+function toqueIndependente(el){
+ const ativos=new Set();
+ const inicio=el.onpointerdown,mover=el.onpointermove,fim=el.onpointerup;
+ if(!inicio||!('ontouchstart' in window))return;
+ for(const nome of ['onpointerdown','onpointermove','onpointerup','onpointercancel','onlostpointercapture']){
+  const acao=el[nome];
+  if(acao)el[nome]=e=>{if(e.pointerType!=='touch')acao.call(el,e)};
+ }
+ function tratar(e){
+  if(document.body.classList.contains('editHUD'))return;
+  for(const t of e.changedTouches){
+   const id='t'+t.identifier;
+   const ponto={pointerId:id,clientX:t.clientX,clientY:t.clientY,pointerType:'touch',preventDefault(){}};
+   if(e.type==='touchstart'){
+    if(!el.contains(t.target)||ativos.has(id))continue;
+    ativos.add(id);inicio.call(el,ponto);
+   }else if(!ativos.has(id))continue;
+   else if(e.type==='touchmove')mover?.call(el,ponto);
+   else{ativos.delete(id);fim?.call(el,ponto)}
+   if(e.cancelable)e.preventDefault();
+  }
+ }
+ for(const nome of ['touchstart','touchmove','touchend','touchcancel']){
+  el.addEventListener(nome,tratar,{passive:false});
+ }
+ function limpar(){
+  for(const pointerId of ativos)fim?.call(el,{pointerId});
+  ativos.clear();
+ }
+ window.addEventListener('blur',limpar);
+ window.addEventListener('pagehide',limpar);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)limpar()});
+}
+for(const id of ['bA','bB','bG','bD','bK','bEm','bUp','bDn','esq','joy','pula'])toqueIndependente($(id));
+</script>
 <style>
 #abrirConfig{position:fixed;right:calc(132px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));background:#101827df;padding:0;width:46px;height:46px;display:grid;place-items:center;box-shadow:0 3px 10px #0004;cursor:pointer}
 #configGame{padding:16px;width:min(425px,94vw);max-height:92dvh;overflow-y:auto;color:#fff;background:#101926;border:1px solid #ffffff32;border-radius:20px;box-shadow:0 15px 60px #0007}
